@@ -1,0 +1,82 @@
+# ============================================================
+# StockPilot Git Attributes
+# ============================================================
+
+# Normalize text files to LF.
+* text=auto eol=lf
+
+# Configuration
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.editorconfig text eol=lf
+.env.example text eol=lf
+.python-version text eol=lf
+.node-version text eol=lf
+.gitkeep text eol=lf
+
+# Source code
+*.py text eol=lf
+*.pyi text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.html text eol=lf
+*.sql text eol=lf
+*.sh text eol=lf
+
+# Configuration and structured data
+*.json text eol=lf
+*.jsonc text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.lock text eol=lf
+*.csv text eol=lf
+
+# Documentation and notebooks
+*.md text eol=lf
+*.txt text eol=lf
+*.ipynb text eol=lf
+*.svg text eol=lf
+
+# Docker
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+.dockerignore text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+
+# Binary data and model artifacts
+*.parquet binary
+*.feather binary
+*.npy binary
+*.npz binary
+*.pkl binary
+*.pickle binary
+*.joblib binary
+*.onnx binary
