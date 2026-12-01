@@ -1,0 +1,54 @@
+# ============================================================
+# StockPilot EditorConfig
+# ============================================================
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Python
+[*.{py,pyi}]
+indent_size = 4
+
+# JavaScript and TypeScript
+[*.{js,jsx,mjs,cjs,ts,tsx}]
+indent_size = 2
+
+# Web
+[*.{html,css,scss}]
+indent_size = 2
+
+# Structured configuration
+[*.{json,jsonc,yaml,yml,toml}]
+indent_size = 2
+
+# SQL
+[*.sql]
+indent_size = 4
+
+# Shell scripts
+[*.sh]
+indent_size = 2
+
+# Markdown
+[*.md]
+trim_trailing_whitespace = false
+
+# Jupyter notebooks
+[*.ipynb]
+indent_size = 1
+trim_trailing_whitespace = false
+
+# Makefile
+[Makefile]
+indent_style = tab
+
+# Windows scripts
+[*.{bat,cmd}]
+end_of_line = crlf
