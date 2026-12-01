@@ -4,8 +4,8 @@
 
 | 項目         | 内容                       |
 | ------------ | -------------------------- |
-| バージョン   | 1.0                        |
-| 作成・更新日 | 2026-11-30                 |
+| バージョン   | 1.1                        |
+| 作成・更新日 | 2026-12-01                 |
 | 対象         | Phase 2-D / v0.1.0・v1.0.0 |
 
 ### 1.1 参照資料
@@ -13,12 +13,12 @@
 - [project-proposal.md](../planning/project-proposal.md) v1.2
 - [business-requirements.md](../requirements/business-requirements.md) v1.2
 - [business-flow.md](../requirements/business-flow.md) v1.2
-- [functional-requirements.md](../requirements/functional-requirements.md) v1.0
+- [functional-requirements.md](../requirements/functional-requirements.md) v1.1
 - [non-functional-requirements.md](../requirements/non-functional-requirements.md) v1.0
-- [traceability-matrix.md](../requirements/traceability-matrix.md) v1.0
-- [system-design.md](./system-design.md) v1.0
-- [screen-design.md](./screen-design.md) v1.0
-- [database-design.md](./database-design.md) v1.0
+- [traceability-matrix.md](../requirements/traceability-matrix.md) v1.1
+- [system-design.md](./system-design.md) v1.1
+- [screen-design.md](./screen-design.md) v1.1
+- [database-design.md](./database-design.md) v1.1
 
 ## 2. 本書の目的
 
@@ -38,118 +38,63 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 ## 5. エンドポイント一覧
 
-| ID  | Method | Path | 名称 | FR  | 画面 | リリース |
-| --- | ------ | ---- | ---- | --- | ---- | -------- |
-
-| API-001 | POST | `/auth/login` | ログイン | FR-001 | SCR-001 | v0.1.0 |
-
-| API-002 | POST | `/auth/logout` | ログアウト | FR-002 | SCR-001 | v0.1.0 |
-
-| API-003 | GET | `/auth/session` | 認証状態 | FR-003, FR-004 | SCR-001 | v0.1.0 |
-
-| API-004 | GET | `/setup` | 初期設定状態 | FR-006 | SCR-002 | v0.1.0 |
-
-| API-005 | PUT | `/setup` | 店舗開始日設定 | FR-005 | SCR-002 | v0.1.0 |
-
-| API-006 | GET | `/categories` | カテゴリ一覧 | FR-008 | SCR-003 | v0.1.0 |
-
-| API-007 | POST | `/categories` | カテゴリ登録 | FR-007 | SCR-003 | v0.1.0 |
-
-| API-008 | PATCH | `/categories/{category_id}` | カテゴリ変更 | FR-009 | SCR-003 | v0.1.0 |
-
-| API-009 | GET | `/products` | 商品一覧・検索 | FR-011, FR-015 | SCR-004 | v0.1.0 |
-
-| API-010 | POST | `/products` | 商品登録 | FR-010 | SCR-006 | v0.1.0 |
-
-| API-011 | GET | `/products/{product_id}` | 商品詳細 | FR-012 | SCR-005, SCR-007 | v0.1.0 |
-
-| API-012 | PATCH | `/products/{product_id}` | 商品変更 | FR-013 | SCR-007 | v0.1.0 |
-
-| API-013 | POST | `/products/{product_id}/discontinue` | 商品取扱停止 | FR-014 | SCR-005 | v0.1.0 |
-
-| API-014 | GET | `/inventory` | 現在庫一覧 | FR-016, FR-022 | SCR-008 | v0.1.0 |
-
-| API-015 | GET | `/inventory/{product_id}` | 現在庫詳細 | FR-017 | SCR-009, SCR-010, SCR-011, SCR-012 | v0.1.0 |
-
-| API-016 | POST | `/inventory/{product_id}/initialize` | 初期在庫登録 | FR-018 | SCR-010 | v0.1.0 |
-
-| API-017 | POST | `/inventory/{product_id}/receipts` | 入荷実績登録 | FR-019, FR-038 | SCR-011 | v0.1.0 |
-
-| API-018 | POST | `/inventory/{product_id}/adjustments` | 在庫調整 | FR-020 | SCR-012 | v0.1.0 |
-
-| API-019 | GET | `/receipts/{receipt_id}` | 入荷実績詳細 | FR-021 | SCR-013, SCR-015 | v0.1.0 |
-
-| API-020 | POST | `/receipts/{receipt_id}/corrections` | 入荷訂正 | FR-021, FR-038 | SCR-013 | v0.1.0 |
-
-| API-021 | GET | `/movements` | 在庫変動一覧 | FR-023, FR-025 | SCR-014 | v0.1.0 |
-
-| API-022 | GET | `/movements/{movement_id}` | 在庫変動詳細 | FR-024 | SCR-015, SCR-013 | v0.1.0 |
-
-| API-023 | GET | `/sales` | 販売一覧 | FR-026, FR-028 | SCR-016 | v0.1.0 |
-
-| API-024 | GET | `/sales/{sale_id}` | 販売詳細 | FR-027 | SCR-017, SCR-018 | v0.1.0 |
-
-| API-025 | POST | `/sales/{sale_id}/corrections` | 販売訂正・取消・解除 | FR-029 | SCR-018 | v0.1.0 |
-
-| API-026 | GET | `/csv/template` | CSVテンプレート | FR-030 | SCR-019 | v0.1.0 |
-
-| API-027 | POST | `/csv/previews` | CSV検証 | FR-031 | SCR-019 | v0.1.0 |
-
-| API-028 | GET | `/csv/previews/{preview_id}` | CSV確認 | FR-032 | SCR-020 | v0.1.0 |
-
-| API-029 | POST | `/csv/previews/{preview_id}/commit` | CSV確定 | FR-033, FR-034 | SCR-020 | v0.1.0 |
-
-| API-030 | GET | `/csv/imports` | CSV履歴一覧 | FR-035 | SCR-021 | v0.1.0 |
-
-| API-031 | GET | `/csv/imports/{import_id}` | CSV履歴詳細 | FR-035 | SCR-021 | v0.1.0 |
-
-| API-032 | GET | `/dashboard` | 基本ダッシュボード | FR-036 | SCR-022 | v0.1.0 |
-
-| API-033 | PUT | `/products/{product_id}/order-settings` | 発注条件設定 | FR-037 | SCR-007 | v1.0.0 |
-
-| API-034 | GET | `/analytics/trends` | 売上推移 | FR-039 | SCR-023 | v1.0.0 |
-
-| API-035 | GET | `/analytics/products` | 商品別売上 | FR-040 | SCR-023 | v1.0.0 |
-
-| API-036 | GET | `/analytics/categories` | カテゴリ別売上 | FR-041 | SCR-023 | v1.0.0 |
-
-| API-037 | GET | `/analytics/comparison` | 期間比較 | FR-042 | SCR-023 | v1.0.0 |
-
-| API-038 | GET | `/analytics/ranking` | 販売ランキング | FR-043 | SCR-023 | v1.0.0 |
-
-| API-039 | POST | `/forecast-runs` | 予測実行 | FR-044 | SCR-024 | v1.0.0 |
-
-| API-040 | GET | `/forecast-runs` | 予測実行履歴 | FR-044, FR-046 | SCR-024 | v1.0.0 |
-
-| API-041 | GET | `/forecast-runs/{run_id}` | 予測実行状態 | FR-044, FR-046 | SCR-024 | v1.0.0 |
-
-| API-042 | GET | `/forecast-runs/{run_id}/products` | 商品別予測一覧 | FR-045, FR-046 | SCR-024 | v1.0.0 |
-
-| API-043 | GET | `/forecast-runs/{run_id}/products/{product_id}` | 予測詳細 | FR-045, FR-046, FR-047 | SCR-025 | v1.0.0 |
-
-| API-044 | GET | `/risks` | 欠品リスク一覧 | FR-049, FR-050 | SCR-026 | v1.0.0 |
-
-| API-045 | GET | `/risks/{product_id}` | 欠品リスク詳細 | FR-048, FR-049, FR-051 | SCR-027 | v1.0.0 |
-
-| API-046 | GET | `/order-proposals` | 発注提案一覧 | FR-052, FR-053, FR-055 | SCR-028 | v1.0.0 |
-
-| API-047 | GET | `/order-proposals/{product_id}` | 発注提案詳細 | FR-052, FR-054, FR-055 | SCR-029 | v1.0.0 |
-
-| API-048 | GET | `/incoming-schedules` | 入荷予定一覧 | FR-057, FR-060, FR-038 | SCR-030, SCR-011 | v1.0.0 |
-
-| API-049 | POST | `/incoming-schedules` | 入荷予定登録 | FR-056 | SCR-032 | v1.0.0 |
-
-| API-050 | GET | `/incoming-schedules/{schedule_id}` | 入荷予定詳細 | FR-057, FR-060 | SCR-031, SCR-033 | v1.0.0 |
-
-| API-051 | PATCH | `/incoming-schedules/{schedule_id}` | 入荷予定変更 | FR-058 | SCR-033 | v1.0.0 |
-
-| API-052 | POST | `/incoming-schedules/{schedule_id}/cancel` | 入荷予定取消 | FR-059, FR-060 | SCR-031 | v1.0.0 |
-
-| API-053 | GET | `/operations/{request_key}` | 操作結果照会 | 共通 | 共通 | v0.1.0 |
-
-| API-054 | GET | `/health/live` | 生存確認 | 共通 | 共通 | v0.1.0 |
-
-| API-055 | GET | `/health/ready` | 準備確認 | 共通 | 共通 | v0.1.0 |
+| ID      | Method | Path                                            | 名称                 | FR                     | 画面                               | リリース |
+| ------- | ------ | ----------------------------------------------- | -------------------- | ---------------------- | ---------------------------------- | -------- |
+| API-001 | POST   | `/auth/login`                                   | ログイン             | FR-001                 | SCR-001                            | v0.1.0   |
+| API-002 | POST   | `/auth/logout`                                  | ログアウト           | FR-002                 | SCR-001                            | v0.1.0   |
+| API-003 | GET    | `/auth/session`                                 | 認証状態             | FR-003, FR-004         | SCR-001                            | v0.1.0   |
+| API-004 | GET    | `/setup`                                        | 初期設定状態         | FR-006                 | SCR-002                            | v0.1.0   |
+| API-005 | PUT    | `/setup`                                        | 店舗開始日設定       | FR-005                 | SCR-002                            | v0.1.0   |
+| API-006 | GET    | `/categories`                                   | カテゴリ一覧         | FR-008                 | SCR-003                            | v0.1.0   |
+| API-007 | POST   | `/categories`                                   | カテゴリ登録         | FR-007                 | SCR-003                            | v0.1.0   |
+| API-008 | PATCH  | `/categories/{category_id}`                     | カテゴリ変更         | FR-009                 | SCR-003                            | v0.1.0   |
+| API-009 | GET    | `/products`                                     | 商品一覧・検索       | FR-011, FR-015         | SCR-004                            | v0.1.0   |
+| API-010 | POST   | `/products`                                     | 商品登録             | FR-010                 | SCR-006                            | v0.1.0   |
+| API-011 | GET    | `/products/{product_id}`                        | 商品詳細             | FR-012                 | SCR-005, SCR-007                   | v0.1.0   |
+| API-012 | PATCH  | `/products/{product_id}`                        | 商品変更             | FR-013                 | SCR-007                            | v0.1.0   |
+| API-013 | POST   | `/products/{product_id}/discontinue`            | 商品取扱停止         | FR-014                 | SCR-005                            | v0.1.0   |
+| API-014 | GET    | `/inventory`                                    | 現在庫一覧           | FR-016, FR-022         | SCR-008                            | v0.1.0   |
+| API-015 | GET    | `/inventory/{product_id}`                       | 現在庫詳細           | FR-017                 | SCR-009, SCR-010, SCR-011, SCR-012 | v0.1.0   |
+| API-016 | POST   | `/inventory/{product_id}/initialize`            | 初期在庫登録         | FR-018                 | SCR-010                            | v0.1.0   |
+| API-017 | POST   | `/inventory/{product_id}/receipts`              | 入荷実績登録         | FR-019, FR-038         | SCR-011                            | v0.1.0   |
+| API-018 | POST   | `/inventory/{product_id}/adjustments`           | 在庫調整             | FR-020                 | SCR-012                            | v0.1.0   |
+| API-019 | GET    | `/receipts/{receipt_id}`                        | 入荷実績詳細         | FR-021                 | SCR-013, SCR-015                   | v0.1.0   |
+| API-020 | POST   | `/receipts/{receipt_id}/corrections`            | 入荷訂正             | FR-021, FR-038         | SCR-013                            | v0.1.0   |
+| API-021 | GET    | `/movements`                                    | 在庫変動一覧         | FR-023, FR-025         | SCR-014                            | v0.1.0   |
+| API-022 | GET    | `/movements/{movement_id}`                      | 在庫変動詳細         | FR-024                 | SCR-015, SCR-013                   | v0.1.0   |
+| API-023 | GET    | `/sales`                                        | 販売一覧             | FR-026, FR-028         | SCR-016                            | v0.1.0   |
+| API-024 | GET    | `/sales/{sale_id}`                              | 販売詳細             | FR-027                 | SCR-017, SCR-018                   | v0.1.0   |
+| API-025 | POST   | `/sales/{sale_id}/corrections`                  | 販売訂正・取消・解除 | FR-029                 | SCR-018                            | v0.1.0   |
+| API-026 | GET    | `/csv/template`                                 | CSVテンプレート      | FR-030                 | SCR-019                            | v0.1.0   |
+| API-027 | POST   | `/csv/previews`                                 | CSV検証              | FR-031                 | SCR-019                            | v0.1.0   |
+| API-028 | GET    | `/csv/previews/{preview_id}`                    | CSV確認              | FR-032                 | SCR-020                            | v0.1.0   |
+| API-029 | POST   | `/csv/previews/{preview_id}/commit`             | CSV確定              | FR-033, FR-034         | SCR-020                            | v0.1.0   |
+| API-030 | GET    | `/csv/imports`                                  | CSV履歴一覧          | FR-035                 | SCR-021                            | v0.1.0   |
+| API-031 | GET    | `/csv/imports/{import_id}`                      | CSV履歴詳細          | FR-035                 | SCR-021                            | v0.1.0   |
+| API-032 | GET    | `/dashboard`                                    | 基本ダッシュボード   | FR-036                 | SCR-022                            | v0.1.0   |
+| API-033 | PUT    | `/products/{product_id}/order-settings`         | 発注条件設定         | FR-037                 | SCR-007                            | v1.0.0   |
+| API-034 | GET    | `/analytics/trends`                             | 売上推移             | FR-039                 | SCR-023                            | v1.0.0   |
+| API-035 | GET    | `/analytics/products`                           | 商品別売上           | FR-040                 | SCR-023                            | v1.0.0   |
+| API-036 | GET    | `/analytics/categories`                         | カテゴリ別売上       | FR-041                 | SCR-023                            | v1.0.0   |
+| API-037 | GET    | `/analytics/comparison`                         | 期間比較             | FR-042                 | SCR-023                            | v1.0.0   |
+| API-038 | GET    | `/analytics/ranking`                            | 販売ランキング       | FR-043                 | SCR-023                            | v1.0.0   |
+| API-039 | POST   | `/forecast-runs`                                | 予測実行             | FR-044                 | SCR-024                            | v1.0.0   |
+| API-040 | GET    | `/forecast-runs`                                | 予測実行履歴         | FR-044, FR-046         | SCR-024                            | v1.0.0   |
+| API-041 | GET    | `/forecast-runs/{run_id}`                       | 予測実行状態         | FR-044, FR-046         | SCR-024                            | v1.0.0   |
+| API-042 | GET    | `/forecast-runs/{run_id}/products`              | 商品別予測一覧       | FR-045, FR-046         | SCR-024                            | v1.0.0   |
+| API-043 | GET    | `/forecast-runs/{run_id}/products/{product_id}` | 予測詳細             | FR-045, FR-046, FR-047 | SCR-025                            | v1.0.0   |
+| API-044 | GET    | `/risks`                                        | 欠品リスク一覧       | FR-049, FR-050         | SCR-026                            | v1.0.0   |
+| API-045 | GET    | `/risks/{product_id}`                           | 欠品リスク詳細       | FR-048, FR-049, FR-051 | SCR-027                            | v1.0.0   |
+| API-046 | GET    | `/order-proposals`                              | 発注提案一覧         | FR-052, FR-053, FR-055 | SCR-028                            | v1.0.0   |
+| API-047 | GET    | `/order-proposals/{product_id}`                 | 発注提案詳細         | FR-052, FR-054, FR-055 | SCR-029                            | v1.0.0   |
+| API-048 | GET    | `/incoming-schedules`                           | 入荷予定一覧         | FR-057, FR-060, FR-038 | SCR-030, SCR-011                   | v1.0.0   |
+| API-049 | POST   | `/incoming-schedules`                           | 入荷予定登録         | FR-056                 | SCR-032                            | v1.0.0   |
+| API-050 | GET    | `/incoming-schedules/{schedule_id}`             | 入荷予定詳細         | FR-057, FR-060         | SCR-031, SCR-033                   | v1.0.0   |
+| API-051 | PATCH  | `/incoming-schedules/{schedule_id}`             | 入荷予定変更         | FR-058                 | SCR-033                            | v1.0.0   |
+| API-052 | POST   | `/incoming-schedules/{schedule_id}/cancel`      | 入荷予定取消         | FR-059, FR-060         | SCR-031                            | v1.0.0   |
+| API-053 | GET    | `/operations/{request_key}`                     | 操作結果照会         | 共通                   | 共通                               | v0.1.0   |
+| API-054 | GET    | `/health/live`                                  | 生存確認             | 共通                   | 共通                               | v0.1.0   |
+| API-055 | GET    | `/health/ready`                                 | 準備確認             | 共通                   | 共通                               | v0.1.0   |
 
 ## 6. 個別API仕様
 
@@ -295,9 +240,9 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - 契約：`POST /api/v1/inventory/{product_id}/adjustments` / v0.1.0
 - 関連：FR-020 / SCR-012
-- 入力：`direction:in|out; quantity:int; adjustment_reason:string; reason_detail:string; expected_inventory_version:version`
+- 入力：`adjustment_date:date; direction:in|out; quantity:int; adjustment_reason:string; reason_detail:string; expected_inventory_version:version`
 - 成功：HTTP 201 / `InventoryChange`
-- 処理・制約：当日業務日、正数量、理由区分と方向はDB設計7.6、詳細1〜500。負在庫不可。
+- 処理・制約：商品開始日以降かつJST当日以前のadjustment_dateをbusiness_dateに保存、正数量、理由区分と方向はDB設計7.6、詳細1〜500。負在庫不可。
 
 ### API-019：入荷実績詳細
 
@@ -353,7 +298,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 - 関連：FR-029 / SCR-018
 - 入力：`action:correct|cancel|restore; quantity?:int; sales_amount?:int; reason:string; expected_version:version; expected_inventory_version?:version`
 - 成功：HTTP 201 / `SaleChange`
-- 処理・制約：cancelは数量金額を送らず0にする。correct/restoreは両値必須。normalのみ在庫差分、historicalはなし。
+- 処理・制約：cancelは数量金額を送らず0にする。correct/restoreは両値必須。normalはexpected_inventory_version必須（差分0でも照合）、historicalは在庫差分なし。
 
 ### API-026：CSVテンプレート
 
@@ -377,7 +322,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 - 関連：FR-032 / SCR-020
 - 入力：`page; page_size`
 - 成功：HTTP 200 / `Preview`
-- 処理・制約：所有者のみ、期限・消費状態を返す。期限切れ410。
+- 処理・制約：作成セッションのみ、期限・消費状態を返す。期限切れ410。
 
 ### API-029：CSV確定
 
@@ -543,7 +488,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - 契約：`POST /api/v1/incoming-schedules` / v1.0.0
 - 関連：FR-056 / SCR-032
-- 入力：`product_id:id; order_date:date; scheduled_date:date; scheduled_quantity:int; note:string|null`
+- 入力：`product_id:id; order_date:date; scheduled_date:date; scheduled_quantity:int; external_order_reference:string|null; note:string|null`
 - 成功：HTTP 201 / `Schedule`
 - 処理・制約：取扱中・初期化済み、予定数量正、日付条件FR-056。在庫変更なし。
 
@@ -559,7 +504,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - 契約：`PATCH /api/v1/incoming-schedules/{schedule_id}` / v1.0.0
 - 関連：FR-058 / SCR-033
-- 入力：`scheduled_date:date; scheduled_quantity:int; note:string|null; expected_version:version`
+- 入力：`scheduled_date:date; scheduled_quantity:int; external_order_reference:string|null; note:string|null; reason:string; expected_version:version`
 - 成功：HTTP 200 / `Schedule`
 - 処理・制約：完了・取消不可、受入済数量未満不可。日付変更時のみ新日付条件。
 
@@ -625,9 +570,11 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - **SaleChange**：`sale:Sale, inventory:Inventory|null, movement:Movement|null`
 
-- **Preview**：`preview_id:uuid, filename:string, mode:string, status:valid|invalid, row_count:int, error_count:int, expires_at:datetime, consumed_at:datetime|null, rows:Page<PreviewRow>, errors:FieldError[], errors_truncated:bool, quantity_total:string|null, amount_total:string|null`
+- **Preview**：`preview_id:uuid, filename:string, mode:string, status:valid|invalid, row_count:int, error_count:int, expires_at:datetime, consumed_at:datetime|null, rows:Page<PreviewRow>, errors:FieldError[], errors_truncated:bool, inspection_complete:bool, valid_count:int, invalid_count:int, product_count:int, sales_date_from:date|null, sales_date_to:date|null, created_at:datetime, product_snapshots:Page<PreviewProduct>, quantity_total:string|null, amount_total:string|null`
 
-- **PreviewRow**：`row_no:int, product_code:string|null, product_id:id|null, sales_date:date|null, quantity:int|null, sales_amount:int|null, errors:FieldError[]`
+- **PreviewProduct**：`product_id:id, product_name:string, quantity_before:int|null, quantity_after:int|null, quantity_delta:string|null`
+
+- **PreviewRow**：`row_no:int, source_record_no:int, error_count:int, product_code:string|null, product_id:id|null, sales_date:date|null, quantity:int|null, sales_amount:int|null, errors:FieldError[]`
 
 - **Import**：`id:id, preview_id:uuid, filename:string, mode:string, status:success|failed, planned_count:int, registered_count:int, product_count:int, sales_date_from:date|null, sales_date_to:date|null, quantity_total:string, amount_total:string, movement_count:int, failure_code:string|null, failure_detail:string|null, created_at:datetime, created_by:id`
 
@@ -647,13 +594,13 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - **Run**：`id:id, reference_date:date, model_version:string, status:queued|running|completed|partial|unavailable|failed, target_count:int, pending_count:int, success_count:int, unavailable_count:int, failed_count:int, created_at:datetime, started_at:datetime|null, finished_at:datetime|null, error_code:string|null`
 
-- **Forecast**：`run_id:id, product_id:id, result_id:id, status:pending|success|unavailable|failed, validity:valid|superseded|needs_refresh|expired|out_of_scope|null, validity_reasons:string[], reference_date:date, model_version:string, method:string|null, input_summary:InputSummary, reason_code:string|null, daily:ForecastDay[]`
+- **Forecast**：`run_id:id, product_id:id, result_id:id, status:pending|success|unavailable|failed, validity:valid|superseded|needs_refresh|expired|out_of_scope|null, validity_reasons:string[], reference_date:date, model_version:string, method:string|null, generated_at:datetime|null, quantity_total:number|null, input_summary:InputSummary, reason_code:string|null, daily:ForecastDay[]`
 
-- **InputSummary**：`observed_days:int|null, missing_days:int|null, eligible:bool|null, reason_codes:string[]`
+- **InputSummary**：`input_from:date|null, input_to:date|null, zero_days:int|null, positive_days:int|null, missing_rate:number|null, condition_version:string|null, observed_days:int|null, missing_days:int|null, eligible:bool|null, reason_codes:string[]`
 
 - **ForecastDay**：`date:date, quantity:number`
 
-- **Risk**：`product:Product, as_of:datetime, reference_date:date, forecast_result_id:id|null, current_quantity:int|null, safety_stock:int|null, risk_status:stockout|below_safety|none|unknown, reason_codes:string[], first_stockout_date:date|null, projection:ProjectionDay[]`
+- **Risk**：`product:Product, as_of:datetime, reference_date:date, forecast_result_id:id|null, current_quantity:int|null, safety_stock:int|null, risk_status:stockout|below_safety|none|unknown, reason_codes:string[], first_stockout_date:date|null, min_projected_quantity:number|null, max_shortage:number|null, first_below_safety_date:date|null, early_stockout:bool|null, projection:ProjectionDay[]`
 
 - **ProjectionDay**：`date:date, demand:number, registered_sales:int, residual_demand:number, incoming_quantity:string, projected_quantity:number`
 
@@ -661,15 +608,15 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - **RiskCounts**：`stockout:int, below_safety:int, none:int, unknown:int`
 
-- **Proposal**：`product:Product, as_of:datetime, reference_date:date, status:available|unavailable, recommended_quantity:string|null, reason_codes:string[], forecast_result_id:id|null, current_quantity:int|null, settings:OrderSettings|null, horizon_from:date|null, horizon_to:date|null, earliest_arrival:date|null, demand_total:number|null, incoming_total:string|null, basic_quantity:string|null, supplemental_quantity:string|null, early_stockout:bool|null, projection:ProjectionDay[], included_schedules:Schedule[], excluded_schedules:Schedule[], formula_version:string`
+- **Proposal**：`product:Product, as_of:datetime, reference_date:date, status:available|unavailable, required_quantity:number|null, available_quantity:string|null, recommended_quantity:string|null, reason_codes:string[], forecast_result_id:id|null, current_quantity:int|null, settings:OrderSettings|null, horizon_from:date|null, horizon_to:date|null, earliest_arrival:date|null, demand_total:number|null, incoming_total:string|null, basic_quantity:string|null, supplemental_quantity:string|null, early_stockout:bool|null, projection:ProjectionDay[], included_schedules:Schedule[], excluded_schedules:Schedule[], formula_version:string`
 
-- **ProposalPage**：`items:Proposal[], page:int, page_size:int, total:int, available_count:int, unavailable_count:int, as_of:datetime`
+- **ProposalPage**：`items:Proposal[], page:int, page_size:int, total:int, available_count:int, unavailable_count:int, positive_count:int, zero_count:int, as_of:datetime`
 
-- **Schedule**：`id:id, product_id:id, order_date:date, scheduled_date:date, scheduled_quantity:int, received_quantity:int, outstanding_quantity:int, canceled_quantity:int, status:scheduled|partial|completed|canceled, overdue:bool, note:string|null, version:version, receipt_ids?:id[], changes?:ScheduleChange[]`
+- **Schedule**：`id:id, product_id:id, order_date:date, scheduled_date:date, scheduled_quantity:int, received_quantity:int, outstanding_quantity:int, canceled_quantity:int, status:scheduled|partial|completed|canceled, overdue:bool, external_order_reference:string|null, note:string|null, version:version, receipt_ids?:id[], changes?:ScheduleChange[]`
 
-- **ScheduleChange**：`id:id, action:edit|cancel, before_values:ScheduleSnapshot, after_values:ScheduleSnapshot, reason:string|null, created_at:datetime, created_by:id`
+- **ScheduleChange**：`id:id, action:edit|cancel, before_values:ScheduleSnapshot, after_values:ScheduleSnapshot, reason:string, created_at:datetime, created_by:id`
 
-- **ScheduleSnapshot**：`scheduled_date:date, scheduled_quantity:int, note:string|null, canceled_quantity:int, canceled_at:datetime|null`
+- **ScheduleSnapshot**：`external_order_reference:string|null, scheduled_date:date, scheduled_quantity:int, note:string|null, canceled_quantity:int, canceled_at:datetime|null`
 
 - **Operation**：`request_key:uuid, status:pending|success|failed, http_status:int|null, result:object|null`
 
@@ -677,9 +624,23 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - **FieldError**：`field:string|null, row_no:int|null, code:string, message:string`
 
+**Phase 2-Jで確定した設計契約**
+
+FIX-003/004：Scheduleにexternal_order_reference（任意100文字）を返す。変更理由1〜500文字必須。
+
+FIX-026/027：Previewに期間、正常・異常件数、商品別予定在庫、検査完了、診断総数・省略、ページ情報。確定失敗応答にimport_id、販売一覧にimport_idフィルタ。
+
+FIX-028〜030：予測生成日時・充足性・合計、最小推移・最大不足・安全在庫割れ日・早期警告、提案必要量・利用可能量・算出根拠・状態別集計を返す。
+
 ## 7. 認証・認可
 
 サーバー側セッション、HttpOnly/Secure/SameSite Cookieを基本案とする。ログイン以外の業務操作は認証必須。ログアウトは失効済みでもCookie削除。無操作30分・絶対12時間、無効化・資格変更で失効。CSRFは状態変更全般（ログイン含む）に適用し方式は2-Eで確定。役割別権限は対象外。プレビュー・操作照会は所有者限定、他者には404。
+
+**Phase 2-Jで確定した設計契約**
+
+FIX-020：CSVプレビュー・操作結果照会は認証済みの作成セッションID一致を必須とし、不一致は404。操作キーの一意性はアカウント単位を維持し、別セッションから同一キーで再実行しない。セッション失効後は参照・再送不可。セッションIDは再利用せず、履歴側はFKなしの不変識別子として保持する。再ログイン後に結果不明なら共有業務履歴を確認し、新キーで盲目的に再実行しない。
+
+FIX-031：状態変更はOrigin完全一致とX-StockPilot-CSRF:1、Cookieは\_\_Host-stockpilot_session。
 
 ## 8. 入力検証
 
@@ -740,9 +701,15 @@ sequenceDiagram
  API-->>UI: 結果
 ```
 
+**Phase 2-Jで確定した設計契約**
+
+FIX-005：保存HTTP状態とbodyを再送、新request_id。
+
+FIX-008：商品ロック下で未入荷集合再確認。
+
 ## 12. CSVアップロード・インポート
 
-UTF-8、sales_date,product_code,quantity,sales_amount の4列。余分・重複ヘッダー拒否。5MiB=5242880 bytes、解析データ5000行。FR-030の暫定10000行よりNFR-008を優先。プレビュー30分暫定、原本恒久保存なし。行エラーはページ化し、総数と省略を表示。確定時は保存値・所有者・期限・設定・重複・商品状態・合計在庫を再検証。通常のみ在庫減算、過去はなし。検証・確認取消は登録履歴対象外。登録失敗は業務rollback後に失敗履歴を記録し、記録不能なら結果不明。
+UTF-8、sales_date,product_code,quantity,sales_amount の4列。余分・重複ヘッダー拒否。5MiB=5242880 bytes、解析データ5000行。FR-030・NFR-008に一致。プレビュー30分暫定、原本恒久保存なし。行エラーはページ化し、総数と省略を表示。確定時は保存値・所有者・期限・設定・重複・商品状態・合計在庫を再検証。通常のみ在庫減算、過去はなし。検証・確認取消は登録履歴対象外。登録失敗は業務rollback後に失敗履歴を記録し、記録不能なら結果不明。
 
 ```mermaid
 sequenceDiagram
@@ -764,7 +731,7 @@ sequenceDiagram
 
 ## 13. 需要予測の非同期処理
 
-受理202、Locationは実行詳細URL。対象集合・採用版・基準日固定。ポーリング暫定2秒、終端で停止、429/503時バックオフ。120秒以内の結果確定を目標ではなくNFR-009の受入条件として扱う。ジョブ実装は2-H/2-I。成功は14日連続有限非負。入力変更・期限・採用版・停止・旧版を別理由で判定。無効結果を発注に使用しない。新規実行の未確定中に旧版を暗黙復活させない。
+受理202、Locationは実行詳細URL。対象集合・採用版・基準日固定。ポーリング暫定2秒、終端で停止、429/503時バックオフ。120秒以内の結果確定を目標ではなくNFR-009の受入条件として扱う。ジョブ実装は2-H/2-I。成功は14日連続有限非負。入力変更・期限・採用版・停止・旧版を別理由で判定。無効結果を発注に使用しない。FR-046に従い最新の有効な成功結果を使用する。新規実行中・失敗時も有効条件を満たす旧成功を利用し、最新実行状態を別表示する。
 
 ```mermaid
 stateDiagram-v2
@@ -783,6 +750,10 @@ stateDiagram-v2
 
 HTTPS TLS1.2以上、CORS許可リスト、CSRF/XSS対策、秘密をログに出さない。ログはrequest_id、操作種別、結果、時間を記録。公開healthは最小情報。NFR-006 API p95一覧・詳細・検索・単一更新1秒、集計3秒、5並行warm各100以上。CSV検証・登録各30秒、予測120秒。実測は後続。OpenAPIは実装から生成し契約との差分をテストする。
 
+**Phase 2-Jで確定した設計契約**
+
+FIX-018：readinessは基本業務と予測を区別、基本必須依存不可503、Workerのみ不可は基本200・予測不可。
+
 ## 15. リリースごとの対象範囲
 
 v0.1.0：35 API。v1.0.0追加：20 API。入荷・商品詳細・ダッシュボード等はv1で拡張。v0.1では予定関連入力を拒否し、ML依存なし。
@@ -791,199 +762,106 @@ v0.1.0：35 API。v1.0.0追加：20 API。入荷・商品詳細・ダッシュ�
 
 ### 16.1 機能要件対応
 
-| FR  | 名称 | API |
-| --- | ---- | --- |
-
-| FR-001 | ログイン | API-001 |
-
-| FR-002 | ログアウト | API-002 |
-
-| FR-003 | 認証状態の確認 | API-003 |
-
-| FR-004 | 未認証アクセスの制限 | API-003 |
-
-| FR-005 | 在庫管理開始日の設定 | API-005 |
-
-| FR-006 | 初期設定状況の確認 | API-004 |
-
-| FR-007 | カテゴリ登録 | API-007 |
-
-| FR-008 | カテゴリ一覧取得 | API-006 |
-
-| FR-009 | カテゴリ変更 | API-008 |
-
-| FR-010 | 商品登録 | API-010 |
-
-| FR-011 | 商品一覧取得 | API-009 |
-
-| FR-012 | 商品詳細取得 | API-011 |
-
-| FR-013 | 商品情報変更 | API-012 |
-
-| FR-014 | 商品取扱停止 | API-013 |
-
-| FR-015 | 商品検索・絞り込み | API-009 |
-
-| FR-016 | 現在庫一覧取得 | API-014 |
-
-| FR-017 | 現在庫詳細取得 | API-015 |
-
-| FR-018 | 初期在庫登録 | API-016 |
-
-| FR-019 | 入荷実績登録 | API-017 |
-
-| FR-020 | 在庫調整 | API-018 |
-
-| FR-021 | 入荷実績訂正 | API-019, API-020 |
-
-| FR-022 | 在庫検索・絞り込み | API-014 |
-
-| FR-023 | 入出庫履歴一覧取得 | API-021 |
-
-| FR-024 | 入出庫履歴詳細取得 | API-022 |
-
-| FR-025 | 入出庫履歴検索・絞り込み | API-021 |
-
-| FR-026 | 販売実績一覧取得 | API-023 |
-
-| FR-027 | 販売実績詳細取得 | API-024 |
-
-| FR-028 | 販売実績検索・絞り込み | API-023 |
-
-| FR-029 | 販売実績訂正 | API-025 |
-
-| FR-030 | CSVテンプレート取得 | API-026 |
-
-| FR-031 | CSVアップロード・検証 | API-027 |
-
-| FR-032 | CSVインポート確認 | API-028 |
-
-| FR-033 | 通常販売実績インポート | API-029 |
-
-| FR-034 | 過去販売実績インポート | API-029 |
-
-| FR-035 | CSVインポート履歴取得 | API-030, API-031 |
-
-| FR-036 | 基本ダッシュボード表示 | API-032 |
-
-| FR-037 | 商品発注条件管理 | API-033 |
-
-| FR-038 | 入荷予定連携 | API-017, API-020, API-048 |
-
-| FR-039 | 売上推移分析 | API-034 |
-
-| FR-040 | 商品別売上分析 | API-035 |
-
-| FR-041 | カテゴリ別売上分析 | API-036 |
-
-| FR-042 | 売上期間比較 | API-037 |
-
-| FR-043 | 販売ランキング表示 | API-038 |
-
-| FR-044 | 需要予測実行 | API-039, API-040, API-041 |
-
-| FR-045 | 予測データ充足性判定 | API-042, API-043 |
-
-| FR-046 | 需要予測結果取得 | API-040, API-041, API-042, API-043 |
-
-| FR-047 | 需要予測結果可視化 | API-043 |
-
-| FR-048 | 将来在庫推移推定 | API-045 |
-
-| FR-049 | 欠品リスク判定 | API-044, API-045 |
-
-| FR-050 | 欠品リスク一覧表示 | API-044 |
-
-| FR-051 | 欠品リスク詳細表示 | API-045 |
-
-| FR-052 | 推奨発注数量算出 | API-046, API-047 |
-
-| FR-053 | 発注提案一覧表示 | API-046 |
-
-| FR-054 | 発注提案根拠表示 | API-047 |
-
-| FR-055 | 発注判断不能時の案内 | API-046, API-047 |
-
-| FR-056 | 入荷予定登録 | API-049 |
-
-| FR-057 | 入荷予定一覧・詳細取得 | API-048, API-050 |
-
-| FR-058 | 入荷予定変更 | API-051 |
-
-| FR-059 | 入荷予定取消 | API-052 |
-
-| FR-060 | 入荷予定状態管理 | API-048, API-050, API-052 |
+| FR     | 名称                     | API                                |
+| ------ | ------------------------ | ---------------------------------- |
+| FR-001 | ログイン                 | API-001                            |
+| FR-002 | ログアウト               | API-002                            |
+| FR-003 | 認証状態の確認           | API-003                            |
+| FR-004 | 未認証アクセスの制限     | API-003                            |
+| FR-005 | 在庫管理開始日の設定     | API-005                            |
+| FR-006 | 初期設定状況の確認       | API-004                            |
+| FR-007 | カテゴリ登録             | API-007                            |
+| FR-008 | カテゴリ一覧取得         | API-006                            |
+| FR-009 | カテゴリ変更             | API-008                            |
+| FR-010 | 商品登録                 | API-010                            |
+| FR-011 | 商品一覧取得             | API-009                            |
+| FR-012 | 商品詳細取得             | API-011                            |
+| FR-013 | 商品情報変更             | API-012                            |
+| FR-014 | 商品取扱停止             | API-013                            |
+| FR-015 | 商品検索・絞り込み       | API-009                            |
+| FR-016 | 現在庫一覧取得           | API-014                            |
+| FR-017 | 現在庫詳細取得           | API-015                            |
+| FR-018 | 初期在庫登録             | API-016                            |
+| FR-019 | 入荷実績登録             | API-017                            |
+| FR-020 | 在庫調整                 | API-018                            |
+| FR-021 | 入荷実績訂正             | API-019, API-020                   |
+| FR-022 | 在庫検索・絞り込み       | API-014                            |
+| FR-023 | 入出庫履歴一覧取得       | API-021                            |
+| FR-024 | 入出庫履歴詳細取得       | API-022                            |
+| FR-025 | 入出庫履歴検索・絞り込み | API-021                            |
+| FR-026 | 販売実績一覧取得         | API-023                            |
+| FR-027 | 販売実績詳細取得         | API-024                            |
+| FR-028 | 販売実績検索・絞り込み   | API-023                            |
+| FR-029 | 販売実績訂正             | API-025                            |
+| FR-030 | CSVテンプレート取得      | API-026                            |
+| FR-031 | CSVアップロード・検証    | API-027                            |
+| FR-032 | CSVインポート確認        | API-028                            |
+| FR-033 | 通常販売実績インポート   | API-029                            |
+| FR-034 | 過去販売実績インポート   | API-029                            |
+| FR-035 | CSVインポート履歴取得    | API-030, API-031                   |
+| FR-036 | 基本ダッシュボード表示   | API-032                            |
+| FR-037 | 商品発注条件管理         | API-033                            |
+| FR-038 | 入荷予定連携             | API-017, API-020, API-048          |
+| FR-039 | 売上推移分析             | API-034                            |
+| FR-040 | 商品別売上分析           | API-035                            |
+| FR-041 | カテゴリ別売上分析       | API-036                            |
+| FR-042 | 売上期間比較             | API-037                            |
+| FR-043 | 販売ランキング表示       | API-038                            |
+| FR-044 | 需要予測実行             | API-039, API-040, API-041          |
+| FR-045 | 予測データ充足性判定     | API-042, API-043                   |
+| FR-046 | 需要予測結果取得         | API-040, API-041, API-042, API-043 |
+| FR-047 | 需要予測結果可視化       | API-043                            |
+| FR-048 | 将来在庫推移推定         | API-045                            |
+| FR-049 | 欠品リスク判定           | API-044, API-045                   |
+| FR-050 | 欠品リスク一覧表示       | API-044                            |
+| FR-051 | 欠品リスク詳細表示       | API-045                            |
+| FR-052 | 推奨発注数量算出         | API-046, API-047                   |
+| FR-053 | 発注提案一覧表示         | API-046                            |
+| FR-054 | 発注提案根拠表示         | API-047                            |
+| FR-055 | 発注判断不能時の案内     | API-046, API-047                   |
+| FR-056 | 入荷予定登録             | API-049                            |
+| FR-057 | 入荷予定一覧・詳細取得   | API-048, API-050                   |
+| FR-058 | 入荷予定変更             | API-051                            |
+| FR-059 | 入荷予定取消             | API-052                            |
+| FR-060 | 入荷予定状態管理         | API-048, API-050, API-052          |
 
 ### 16.2 画面対応
 
-| SCR | API |
-| --- | --- |
-
-| SCR-001 | API-001, API-002, API-003 |
-
-| SCR-002 | API-004, API-005 |
-
-| SCR-003 | API-006, API-007, API-008 |
-
-| SCR-004 | API-009 |
-
-| SCR-005 | API-011, API-013 |
-
-| SCR-006 | API-010 |
-
-| SCR-007 | API-011, API-012, API-033 |
-
-| SCR-008 | API-014 |
-
-| SCR-009 | API-015 |
-
-| SCR-010 | API-015, API-016 |
-
-| SCR-011 | API-015, API-017, API-048 |
-
-| SCR-012 | API-015, API-018 |
-
-| SCR-013 | API-019, API-020, API-022 |
-
-| SCR-014 | API-021 |
-
-| SCR-015 | API-019, API-022 |
-
-| SCR-016 | API-023 |
-
-| SCR-017 | API-024 |
-
-| SCR-018 | API-024, API-025 |
-
-| SCR-019 | API-026, API-027 |
-
-| SCR-020 | API-028, API-029 |
-
-| SCR-021 | API-030, API-031 |
-
-| SCR-022 | API-032 |
-
+| SCR     | API                                         |
+| ------- | ------------------------------------------- |
+| SCR-001 | API-001, API-002, API-003                   |
+| SCR-002 | API-004, API-005                            |
+| SCR-003 | API-006, API-007, API-008                   |
+| SCR-004 | API-009                                     |
+| SCR-005 | API-011, API-013                            |
+| SCR-006 | API-010                                     |
+| SCR-007 | API-011, API-012, API-033                   |
+| SCR-008 | API-014                                     |
+| SCR-009 | API-015                                     |
+| SCR-010 | API-015, API-016                            |
+| SCR-011 | API-015, API-017, API-048                   |
+| SCR-012 | API-015, API-018                            |
+| SCR-013 | API-019, API-020, API-022                   |
+| SCR-014 | API-021                                     |
+| SCR-015 | API-019, API-022                            |
+| SCR-016 | API-023                                     |
+| SCR-017 | API-024                                     |
+| SCR-018 | API-024, API-025                            |
+| SCR-019 | API-026, API-027                            |
+| SCR-020 | API-028, API-029                            |
+| SCR-021 | API-030, API-031                            |
+| SCR-022 | API-032                                     |
 | SCR-023 | API-034, API-035, API-036, API-037, API-038 |
-
-| SCR-024 | API-039, API-040, API-041, API-042 |
-
-| SCR-025 | API-043 |
-
-| SCR-026 | API-044 |
-
-| SCR-027 | API-045 |
-
-| SCR-028 | API-046 |
-
-| SCR-029 | API-047 |
-
-| SCR-030 | API-048 |
-
-| SCR-031 | API-050, API-052 |
-
-| SCR-032 | API-049 |
-
-| SCR-033 | API-050, API-051 |
+| SCR-024 | API-039, API-040, API-041, API-042          |
+| SCR-025 | API-043                                     |
+| SCR-026 | API-044                                     |
+| SCR-027 | API-045                                     |
+| SCR-028 | API-046                                     |
+| SCR-029 | API-047                                     |
+| SCR-030 | API-048                                     |
+| SCR-031 | API-050, API-052                            |
+| SCR-032 | API-049                                     |
+| SCR-033 | API-050, API-051                            |
 
 ### 16.3 共通・非機能・業務対応
 
@@ -1040,6 +918,7 @@ DB operations.result_dataにHTTP状態を含める案は既存DB設計への追�
 
 ## 19. 改訂履歴
 
-| 版  | 日付       | 内容                     |
-| --- | ---------- | ------------------------ |
-| 1.0 | 2026-11-30 | 基本設計レビュー候補作成 |
+| 版  | 日付       | 内容                                   |
+| --- | ---------- | -------------------------------------- |
+| 1.0 | 2026-11-30 | 基本設計レビュー候補作成               |
+| 1.1 | 2026-12-01 | Phase 2-J 整合化・本文統合（検証待ち） |

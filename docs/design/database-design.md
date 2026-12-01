@@ -8,9 +8,9 @@
 | -------------- | ----------------------------- |
 | ドキュメント名 | StockPilot データベース設計書 |
 | プロジェクト名 | StockPilot                    |
-| バージョン     | 1.0                           |
+| バージョン     | 1.1                           |
 | 作成日         | 2026-11-30                    |
-| 最終更新日     | 2026-11-30                    |
+| 最終更新日     | 2026-12-01                    |
 | 対象工程       | Phase 2-C：データベース設計   |
 | 対象リリース   | v0.1.0、v1.0.0                |
 
@@ -1140,44 +1140,52 @@ UNIQUE(sale_id,correction_no)、UNIQUE(operation_id)。前後の数量・金額�
 
 対象：v0.1.0。関連要件：FR-031、FR-032。
 
-| カラム名      | 論理名           | データ型     | NULL許容 | デフォルト | 制約・説明          |
-| ------------- | ---------------- | ------------ | -------- | ---------- | ------------------- |
-| id            | 識別子           | BIGINT       | No       | IDENTITY   | PK                  |
-| preview_token | 公開識別子       | UUID         | No       | なし       | UNIQUE              |
-| filename      | 表示用ファイル名 | VARCHAR(255) | No       | なし       | パス除去            |
-| mode          | 登録区分         | VARCHAR(16)  | No       | なし       | normal / historical |
-| status        | 検証状態         | VARCHAR(16)  | No       | なし       | valid / invalid     |
-| row_count     | 解析行数         | INTEGER      | No       | なし       | 0〜5000             |
-| error_count   | エラー件数       | INTEGER      | No       | なし       | 非負                |
-| file_digest   | 内容指紋         | BYTEA        | No       | なし       | SHA-256、32バイト   |
-| expires_at    | 有効期限         | TIMESTAMPTZ  | No       | なし       | created_atより後    |
-| consumed_at   | 確定成功時点     | TIMESTAMPTZ  | Yes      | NULL       | 未消費はNULL        |
-| created_by    | 登録者           | BIGINT       | No       | なし       | FK accounts.id      |
-| created_at    | 登録日時         | TIMESTAMPTZ  | No       | なし       | 有限時点            |
+| カラム名            | 論理名           | データ型     | NULL許容 | デフォルト | 制約・説明                   |
+| ------------------- | ---------------- | ------------ | -------- | ---------- | ---------------------------- |
+| id                  | 識別子           | BIGINT       | No       | IDENTITY   | PK                           |
+| preview_token       | 公開識別子       | UUID         | No       | なし       | UNIQUE                       |
+| filename            | 表示用ファイル名 | VARCHAR(255) | No       | なし       | パス除去                     |
+| mode                | 登録区分         | VARCHAR(16)  | No       | なし       | normal / historical          |
+| status              | 検証状態         | VARCHAR(16)  | No       | なし       | valid / invalid              |
+| row_count           | 解析行数         | INTEGER      | No       | なし       | 0〜5000                      |
+| error_count         | エラー件数       | INTEGER      | No       | なし       | 非負                         |
+| file_digest         | 内容指紋         | BYTEA        | No       | なし       | SHA-256、32バイト            |
+| expires_at          | 有効期限         | TIMESTAMPTZ  | No       | なし       | created_atより後             |
+| consumed_at         | 確定成功時点     | TIMESTAMPTZ  | Yes      | NULL       | 未消費はNULL                 |
+| created_by          | 登録者           | BIGINT       | No       | なし       | FK accounts.id               |
+| created_at          | 登録日時         | TIMESTAMPTZ  | No       | なし       | 有限時点                     |
+| owner_session_id    | 所有セッション   | BIGINT       | No       | なし       | セッションIDの不変値、FKなし |
+| product_snapshot    | 商品別確認値     | JSONB        | No       | {}         | 商品・在庫版、開始日、数量   |
+| diagnostics         | 全体診断         | JSONB        | No       | []         | 安全なファイル・商品診断     |
+| valid_count         | 正常行数         | INTEGER      | No       | 0          | 非負                         |
+| invalid_count       | 異常行数         | INTEGER      | No       | 0          | 非負                         |
+| inspection_complete | 検査完了         | BOOLEAN      | No       | false      | validならtrue                |
 
 **制約**
 
-UNIQUE(preview_token)、状態・区分CHECK、validならrow_count>0かつerror_count=0。
+UNIQUE(preview_token)、状態・区分CHECK、validならrow_count>0、error_count=0、inspection_complete=true、valid_count=row_count、invalid_count=0。
 
 **更新・参照方針**
 
-所有者のみ参照・確定可。期限は作成後30分を暫定採用（2-Gで検証）。UTF-8、sales_date,product_code,quantity,sales_amount、5MiB・5000行を上限。解析不能・上限超過は行保存前に拒否可。原本は恒久保存しない。
+作成セッションのみ参照・確定可。期限は検証完了後30分。UTF-8、sales_date,product_code,quantity,sales_amount、5MiB・5000行を上限。解析不能・上限超過は行保存前に拒否可。原本は恒久保存しない。
 
 #### TBL-013：csv_preview_rows（CSV検証行）
 
 対象：v0.1.0。関連要件：FR-031、FR-032。
 
-| カラム名     | 論理名         | データ型    | NULL許容 | デフォルト | 制約・説明                         |
-| ------------ | -------------- | ----------- | -------- | ---------- | ---------------------------------- |
-| id           | 識別子         | BIGINT      | No       | IDENTITY   | PK                                 |
-| preview_id   | プレビュー     | BIGINT      | No       | なし       | FK csv_previews.id、DELETE CASCADE |
-| row_no       | データ行番号   | INTEGER     | No       | なし       | 1〜5000                            |
-| product_code | 入力商品コード | VARCHAR(50) | Yes      | NULL       | 解析成功時の正規化値               |
-| product_id   | 解決商品       | BIGINT      | Yes      | NULL       | FK products.id                     |
-| sales_date   | 販売日         | DATE        | Yes      | NULL       | 解析不能時NULL                     |
-| quantity     | 数量           | BIGINT      | Yes      | NULL       | 解析不能時NULL                     |
-| sales_amount | 金額           | BIGINT      | Yes      | NULL       | 解析不能時NULL                     |
-| errors       | 検証エラー     | JSONB       | No       | []         | 配列、コードと安全な説明           |
+| カラム名         | 論理名         | データ型    | NULL許容 | デフォルト | 制約・説明                         |
+| ---------------- | -------------- | ----------- | -------- | ---------- | ---------------------------------- |
+| id               | 識別子         | BIGINT      | No       | IDENTITY   | PK                                 |
+| preview_id       | プレビュー     | BIGINT      | No       | なし       | FK csv_previews.id、DELETE CASCADE |
+| row_no           | データ行番号   | INTEGER     | No       | なし       | 1〜5000                            |
+| product_code     | 入力商品コード | VARCHAR(50) | Yes      | NULL       | 解析成功時の正規化値               |
+| product_id       | 解決商品       | BIGINT      | Yes      | NULL       | FK products.id                     |
+| sales_date       | 販売日         | DATE        | Yes      | NULL       | 解析不能時NULL                     |
+| quantity         | 数量           | BIGINT      | Yes      | NULL       | 解析不能時NULL                     |
+| sales_amount     | 金額           | BIGINT      | Yes      | NULL       | 解析不能時NULL                     |
+| errors           | 検証エラー     | JSONB       | No       | []         | 配列、コードと安全な説明           |
+| source_record_no | 元レコード番号 | INTEGER     | No       | なし       | ヘッダー含む論理番号               |
+| error_count      | 行診断総数     | INTEGER     | No       | 0          | 非負                               |
 
 **制約**
 
@@ -1211,6 +1219,7 @@ UNIQUE(preview_id,row_no)、jsonb_typeof(errors)='array'。解析済み値は有
 | operation_id     | 操作記録           | BIGINT        | No       | なし       | FK operations.id    |
 | created_by       | 登録者             | BIGINT        | No       | なし       | FK accounts.id      |
 | created_at       | 登録日時           | TIMESTAMPTZ   | No       | なし       | 有限時点            |
+| finished_at      | 確定日時           | TIMESTAMPTZ   | No       | なし       | 受理日時以降        |
 
 **制約**
 
@@ -1271,20 +1280,21 @@ UNIQUE(activation_no)、activation_no>=1。
 
 対象：v1.0.0。関連要件：FR-044〜047、NFR-009、NFR-050。
 
-| カラム名         | 論理名     | データ型    | NULL許容 | デフォルト | 制約・説明                                                    |
-| ---------------- | ---------- | ----------- | -------- | ---------- | ------------------------------------------------------------- |
-| id               | 識別子     | BIGINT      | No       | IDENTITY   | PK                                                            |
-| model_version_id | 採用版     | BIGINT      | No       | なし       | FK model_versions.id                                          |
-| activation_id    | 採用履歴   | BIGINT      | No       | なし       | FK model_activations.id                                       |
-| reference_date   | 基準日     | DATE        | No       | なし       | 受理時JST前日                                                 |
-| status           | 実行状態   | VARCHAR(24) | No       | queued     | queued / running / completed / partial / unavailable / failed |
-| started_at       | 開始日時   | TIMESTAMPTZ | Yes      | NULL       | 未開始NULL                                                    |
-| finished_at      | 終了日時   | TIMESTAMPTZ | Yes      | NULL       | 未終了NULL                                                    |
-| heartbeat_at     | 生存確認   | TIMESTAMPTZ | Yes      | NULL       | 実行中更新                                                    |
-| error_code       | 実行エラー | VARCHAR(64) | Yes      | NULL       | 安全なコード                                                  |
-| operation_id     | 操作記録   | BIGINT      | No       | なし       | FK operations.id                                              |
-| created_by       | 登録者     | BIGINT      | No       | なし       | FK accounts.id                                                |
-| created_at       | 登録日時   | TIMESTAMPTZ | No       | なし       | 有限時点                                                      |
+| カラム名         | 論理名           | データ型    | NULL許容 | デフォルト | 制約・説明                                                    |
+| ---------------- | ---------------- | ----------- | -------- | ---------- | ------------------------------------------------------------- |
+| id               | 識別子           | BIGINT      | No       | IDENTITY   | PK                                                            |
+| model_version_id | 採用版           | BIGINT      | No       | なし       | FK model_versions.id                                          |
+| activation_id    | 採用履歴         | BIGINT      | No       | なし       | FK model_activations.id                                       |
+| reference_date   | 基準日           | DATE        | No       | なし       | 受理時JST前日                                                 |
+| status           | 実行状態         | VARCHAR(24) | No       | queued     | queued / running / completed / partial / unavailable / failed |
+| started_at       | 開始日時         | TIMESTAMPTZ | Yes      | NULL       | 未開始NULL                                                    |
+| finished_at      | 終了日時         | TIMESTAMPTZ | Yes      | NULL       | 未終了NULL                                                    |
+| heartbeat_at     | 生存確認         | TIMESTAMPTZ | Yes      | NULL       | 実行中更新                                                    |
+| error_code       | 実行エラー       | VARCHAR(64) | Yes      | NULL       | 安全なコード                                                  |
+| operation_id     | 操作記録         | BIGINT      | No       | なし       | FK operations.id                                              |
+| created_by       | 登録者           | BIGINT      | No       | なし       | FK accounts.id                                                |
+| created_at       | 登録日時         | TIMESTAMPTZ | No       | なし       | 有限時点                                                      |
+| claim_token      | 実行取得トークン | UUID        | Yes      | NULL       | 実行中必須、終端書込をフェンス                                |
 
 **制約**
 
@@ -1318,7 +1328,7 @@ UNIQUE(run_id,product_id)、状態CHECK、successなら入力指紋・範囲・�
 
 **更新・参照方針**
 
-入力は基準日までの有効販売とモデルが実際に使う特徴量・欠損区別を正規化しSHA-256で識別する。推論用スナップショットと指紋は同一読み取り時点から作成。保存時と参照時に再計算し入力変更を検出する。対象期間・正規化規則はモデル版に固定。新しい結果の優先順は受理ID順（受理を直列化）、旧版を暗黙に復活させない。
+入力は基準日までの有効販売とモデルが実際に使う特徴量・欠損区別を正規化しSHA-256で識別する。推論用スナップショットと指紋は同一読み取り時点から作成。保存時と参照時に再計算し入力変更を検出する。対象期間・正規化規則はモデル版に固定。業務利用は有効条件を満たす成功結果の生成日時降順、同時刻は結果ID降順。最新受理実行状態は別管理する。
 
 #### TBL-023：forecast_daily_values（日別予測値）
 
@@ -1376,23 +1386,24 @@ PK product_id、CHECK(lead_time_days BETWEEN 1 AND 7)、安全在庫は第8章�
 
 対象：v1.0.0。関連要件：FR-038、FR-056〜060。
 
-| カラム名           | 論理名     | データ型     | NULL許容 | デフォルト | 制約・説明       |
-| ------------------ | ---------- | ------------ | -------- | ---------- | ---------------- |
-| id                 | 識別子     | BIGINT       | No       | IDENTITY   | PK               |
-| product_id         | 商品       | BIGINT       | No       | なし       | FK products.id   |
-| order_date         | 発注日     | DATE         | No       | なし       | 有限日付         |
-| scheduled_date     | 入荷予定日 | DATE         | No       | なし       | 発注日以降       |
-| scheduled_quantity | 予定数量   | BIGINT       | No       | なし       | 正整数           |
-| canceled_quantity  | 取消数量   | BIGINT       | No       | 0          | 非負             |
-| canceled_at        | 取消日時   | TIMESTAMPTZ  | Yes      | NULL       | 未取消NULL       |
-| canceled_by        | 取消者     | BIGINT       | Yes      | NULL       | FK accounts.id   |
-| note               | 備考       | VARCHAR(500) | Yes      | NULL       | 任意             |
-| operation_id       | 操作記録   | BIGINT       | No       | なし       | FK operations.id |
-| created_by         | 登録者     | BIGINT       | No       | なし       | FK accounts.id   |
-| created_at         | 登録日時   | TIMESTAMPTZ  | No       | なし       | 有限時点         |
-| updated_by         | 更新者     | BIGINT       | No       | なし       | FK accounts.id   |
-| updated_at         | 更新日時   | TIMESTAMPTZ  | No       | なし       | 有限時点         |
-| version            | 更新版     | BIGINT       | No       | 1          | >=1              |
+| カラム名                 | 論理名       | データ型     | NULL許容 | デフォルト | 制約・説明       |
+| ------------------------ | ------------ | ------------ | -------- | ---------- | ---------------- |
+| id                       | 識別子       | BIGINT       | No       | IDENTITY   | PK               |
+| product_id               | 商品         | BIGINT       | No       | なし       | FK products.id   |
+| order_date               | 発注日       | DATE         | No       | なし       | 有限日付         |
+| scheduled_date           | 入荷予定日   | DATE         | No       | なし       | 発注日以降       |
+| scheduled_quantity       | 予定数量     | BIGINT       | No       | なし       | 正整数           |
+| canceled_quantity        | 取消数量     | BIGINT       | No       | 0          | 非負             |
+| canceled_at              | 取消日時     | TIMESTAMPTZ  | Yes      | NULL       | 未取消NULL       |
+| canceled_by              | 取消者       | BIGINT       | Yes      | NULL       | FK accounts.id   |
+| note                     | 備考         | VARCHAR(500) | Yes      | NULL       | 任意             |
+| operation_id             | 操作記録     | BIGINT       | No       | なし       | FK operations.id |
+| created_by               | 登録者       | BIGINT       | No       | なし       | FK accounts.id   |
+| created_at               | 登録日時     | TIMESTAMPTZ  | No       | なし       | 有限時点         |
+| updated_by               | 更新者       | BIGINT       | No       | なし       | FK accounts.id   |
+| updated_at               | 更新日時     | TIMESTAMPTZ  | No       | なし       | 有限時点         |
+| version                  | 更新版       | BIGINT       | No       | 1          | >=1              |
+| external_order_reference | 外部発注参照 | VARCHAR(100) | Yes      | NULL       | 任意、非一意     |
 
 **制約**
 
@@ -1421,7 +1432,7 @@ UNIQUE(operation_id)、UNIQUE(id,product_id)、予定数量>0、0<=取消数量<
 
 **制約**
 
-UNIQUE(schedule_id,change_no)、UNIQUE(operation_id)、action CHECK、JSONB object、取消時理由必須。
+UNIQUE(schedule_id,change_no)、UNIQUE(operation_id)、action CHECK、JSONB object、変更・取消とも理由必須。
 
 **更新・参照方針**
 
@@ -1433,25 +1444,30 @@ UNIQUE(schedule_id,change_no)、UNIQUE(operation_id)、action CHECK、JSONB obje
 
 対象：v0.1.0。関連要件：CFR-003、CFR-004、BRL-044。
 
-| カラム名       | 論理名   | データ型    | NULL許容 | デフォルト | 制約・説明                 |
-| -------------- | -------- | ----------- | -------- | ---------- | -------------------------- |
-| id             | 識別子   | BIGINT      | No       | IDENTITY   | PK                         |
-| account_id     | 操作主体 | BIGINT      | No       | なし       | FK accounts.id             |
-| request_key    | 操作UUID | UUID        | No       | なし       | クライアント生成           |
-| operation_type | 操作種別 | VARCHAR(64) | No       | なし       | 許可リスト                 |
-| request_digest | 内容指紋 | BYTEA       | No       | なし       | SHA-256、32バイト          |
-| status         | 状態     | VARCHAR(16) | No       | pending    | pending / success / failed |
-| result_data    | 確定結果 | JSONB       | Yes      | NULL       | 安全な最小応答             |
-| created_at     | 受理日時 | TIMESTAMPTZ | No       | なし       | 有限時点                   |
-| finished_at    | 確定日時 | TIMESTAMPTZ | Yes      | NULL       | 確定時必須                 |
+| カラム名         | 論理名         | データ型    | NULL許容 | デフォルト | 制約・説明                 |
+| ---------------- | -------------- | ----------- | -------- | ---------- | -------------------------- |
+| id               | 識別子         | BIGINT      | No       | IDENTITY   | PK                         |
+| account_id       | 操作主体       | BIGINT      | No       | なし       | FK accounts.id             |
+| request_key      | 操作UUID       | UUID        | No       | なし       | クライアント生成           |
+| operation_type   | 操作種別       | VARCHAR(64) | No       | なし       | 許可リスト                 |
+| request_digest   | 内容指紋       | BYTEA       | No       | なし       | SHA-256、32バイト          |
+| status           | 状態           | VARCHAR(16) | No       | pending    | pending / success / failed |
+| result_data      | 確定結果       | JSONB       | Yes      | NULL       | 安全な最小応答             |
+| created_at       | 受理日時       | TIMESTAMPTZ | No       | なし       | 有限時点                   |
+| finished_at      | 確定日時       | TIMESTAMPTZ | Yes      | NULL       | 確定時必須                 |
+| owner_session_id | 所有セッション | BIGINT      | No       | なし       | 不変ID、FKなし             |
 
 **制約**
 
-UNIQUE(account_id,request_key)、状態CHECK、確定状態はfinished_atとresult_data必須。
+UNIQUE(account_id,request_key)（別セッションからの再送・照会は404）、状態CHECK、確定状態はfinished_atとresult_data必須。
 
 **更新・参照方針**
 
 操作種別・対象・正規化済み内容・期待versionを指紋に含める。認証・主体・内容照合後、確定済み同一要求は保存結果を返す。異なる内容は拒否。通常操作は予約と業務更新を同一トランザクションで行い、失敗時ロールバック。CSV確定の失敗履歴は別トランザクションで確定するため同一キーの直列化を第12章で保証。予測受理の成功は実行完了と区別する。業務履歴から参照される操作行は削除しない。
+
+**Phase 2-Jで確定した設計契約**
+
+FIX-009/024/025：validは検査完了・異常0・正常行数=row_count。診断詳細は全体100件、総数は別保持。
 
 ## 8. データ整合性・制約設計
 
@@ -1608,6 +1624,10 @@ CMP-002のAPI境界からアプリケーションサービスがトランザク�
 
 例外時は全業務更新をrollback。結果不明は操作UUIDで照会し、成功を確認せず別キーで再送しない。DB停止時は失敗履歴の即時保存を保証できない。
 
+**Phase 2-Jで確定した設計契約**
+
+FIX-007/008：商品ロック下で予定集合を再検証し、連携入荷・訂正で予定versionを加算。
+
 ## 12. 同時実行制御・冪等性設計
 
 ### 12.1 同時実行制御方針
@@ -1646,6 +1666,12 @@ UUIDは主体単位で一意。操作キーに対応するセッションレベ�
 
 CSV解析・推論は更新ロック外。予測のheartbeatと期限監視で孤立実行を失敗確定し、遅延ワーカーは状態確認後に保存を拒否する。ジョブ実行方式は2-H・2-Iで決定。
 
+**Phase 2-Jで確定した設計契約**
+
+FIX-005：operations.result_dataはhttp_statusと安全なbodyを保持。
+
+FIX-020：CSVプレビュー・操作結果照会は認証済みの作成セッションID一致を必須とし、不一致は404。操作キーの一意性はアカウント単位を維持し、別セッションから同一キーで再実行しない。セッション失効後は参照・再送不可。セッションIDは再利用せず、履歴側はFKなしの不変識別子として保持する。再ログイン後に結果不明なら共有業務履歴を確認し、新キーで盲目的に再実行しない。
+
 ## 13. データライフサイクル管理
 
 ### 13.1 データ保持方針
@@ -1671,6 +1697,10 @@ DBバックアップとモデル成果物の対応版を記録。隔離環境で
 ### 13.6 開発・テスト・公開デモ環境のデータ分離
 
 開発・テスト・公開デモはDB・資格情報を分離。デモは架空データのみ、リセットは専用運用ロールで実施する。
+
+**Phase 2-Jで確定した設計契約**
+
+FIX-016：予測履歴30日候補、有効・実行中・参照必要行は保護。
 
 ## 14. マイグレーション・初期データ管理方針
 
@@ -1884,3 +1914,4 @@ Phase 8で制約、境界値、同時実行、CSV全件rollback、モデル切�
 | ---------- | ---------- | ------------------------------------------------------------------ |
 | 0.1        | 2026-11-30 | ドキュメントの基本構成を作成                                       |
 | 1.0        | 2026-11-30 | 全テーブル・共通処理設計・対応関係・未決事項を記載（レビュー候補） |
+| 1.1        | 2026-12-01 | Phase 2-J 整合化・本文統合（検証待ち）                             |
