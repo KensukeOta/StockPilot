@@ -14,7 +14,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings if settings is not None else Settings()
         configure_logging()
-        yield
+        from app.infrastructure.database import build_engine, database_url
+
+        url = database_url(app.state.settings)
+        engine = build_engine(url) if url is not None else None
+        app.state.db_engine = engine
+        try:
+            yield
+        finally:
+            if engine is not None:
+                engine.dispose()
 
     app = FastAPI(title="StockPilot API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestMiddleware)
