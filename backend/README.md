@@ -1,0 +1,41 @@
+# StockPilot Backend
+
+Phase 3-Cの開発基盤。業務API、DB、Redis、認証は未実装です。公開運用は禁止です。
+
+## セットアップ
+
+リポジトリルートから `cd backend` を実行します。
+
+```bash
+uv lock --python 3.12.11
+uv sync --locked --python 3.12.11
+```
+
+初回のみロックを生成し、以降は `uv sync --locked --python 3.12.11` を使用します。
+設定が必要な場合は `.env.example` を `.env` にコピーします。既存の `.env` は上書きしないでください。OS環境変数が優先されます。ルートの `.env` は自動読込しません。
+
+## 起動
+
+```bash
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+別ターミナルで確認します。
+
+```bash
+curl -i http://127.0.0.1:8000/api/v1/health/live
+curl -i http://127.0.0.1:8000/api/v1/health/ready
+```
+
+liveは200、readyは503が期待値です。DB・Redis・schemaの確認は後続工程で追加します。readinessとOpenAPIの公開経路制限も後続工程で整備します。
+
+## 品質確認
+
+```bash
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
+uv run --locked pytest --cov=app --cov-report=term-missing
+```
+
+カバレッジの強制閾値、依存関係監査、CIは後続工程で整備します。
