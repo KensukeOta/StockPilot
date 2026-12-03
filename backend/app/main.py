@@ -7,6 +7,8 @@ from app.api.router import router
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.core.middleware import RequestMiddleware
+from app.infrastructure.rate_limit import hmac_key
+from app.infrastructure.redis import build_redis, redis_url
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,11 +18,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging()
         from app.infrastructure.database import build_engine, database_url
 
+        redis_address = redis_url(app.state.settings)
+        secret = hmac_key(app.state.settings)
         url = database_url(app.state.settings)
         engine = build_engine(url) if url is not None else None
         app.state.db_engine = engine
         try:
-            yield
+            client = build_redis(redis_address) if redis_address else None
+            app.state.redis_client = client
+            app.state.rate_limit_secret = secret
+            try:
+                yield
+            finally:
+                if client is not None:
+                    client.close()
+                    client.connection_pool.disconnect()
         finally:
             if engine is not None:
                 engine.dispose()

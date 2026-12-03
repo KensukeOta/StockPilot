@@ -1,6 +1,6 @@
 # StockPilot Backend
 
-Phase 3-Eの開発基盤。DB接続・Alembic基盤を追加。業務API、Redis、認証は未実装です。公開運用は禁止です。
+Phase 3-Fの開発基盤。DB接続・Alembic・Redis基盤を追加。業務API、認証は未実装です。公開運用は禁止です。
 
 ## セットアップ
 
@@ -27,7 +27,7 @@ curl -i http://127.0.0.1:8000/api/v1/health/live
 curl -i http://127.0.0.1:8000/api/v1/health/ready
 ```
 
-liveは200、readyは503が期待値です。DBとschemaの確認を実装済みです。Redis未構築のためreadyは503です。readinessとOpenAPIの公開経路制限も後続工程で整備します。
+liveは200、readyはDB・Redis・HMAC設定が正常なら200、それ以外は503です。readinessとOpenAPIの公開経路制限も後続工程で整備します。
 
 ## 品質確認
 
@@ -42,3 +42,5 @@ uv run --locked pytest --cov=app --cov-report=term-missing
 
 
 DB構築・操作手順は [database-development.md](../docs/development/database-development.md) を参照。
+
+Redis構築・操作手順は [redis-development.md](../docs/development/redis-development.md) を参照。
