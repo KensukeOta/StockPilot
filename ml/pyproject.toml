@@ -1,0 +1,48 @@
+[project]
+name = "stockpilot-ml"
+version = "0.1.0"
+description = "StockPilot machine learning development foundation"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "joblib>=1.4,<2",
+  "lightgbm>=4.6,<5",
+  "numpy>=2,<3",
+  "pandas>=2.2,<4",
+  "scikit-learn>=1.6,<2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stockpilot_ml"]
+
+[dependency-groups]
+notebook = ["ipykernel>=6,<8", "jupyterlab>=4,<5", "matplotlib>=3.9,<4"]
+dev = ["mypy>=1.14,<3", "pandas-stubs", "pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.11,<1"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests", "scripts"]
+
+# These third-party libraries may not ship complete PEP 561 typing metadata.
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "joblib.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+
+[tool.coverage.run]
+branch = true
+source = ["stockpilot_ml"]
