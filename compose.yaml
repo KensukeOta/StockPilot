@@ -1,0 +1,104 @@
+name: stockpilot-dev
+
+services:
+  db:
+    build: ./docker/postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: stockpilot_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup-compose.sh}
+      POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=scram-sha-256"
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Run setup-compose.sh}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Run setup-compose.sh}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, stockpilot_dev]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run setup-compose.sh}
+    command:
+      [
+        sh,
+        -c,
+        'umask 077; echo "requirepass $$REDIS_PASSWORD" > /tmp/stockpilot.conf; exec redis-server /tmp/stockpilot.conf --protected-mode yes --save "" --appendonly no --maxmemory 64mb --maxmemory-policy noeviction',
+      ]
+    tmpfs:
+      - /data
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: ./backend
+    environment:
+      APP_ENV: development
+      APP_RUNTIME: compose
+      APP_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgresql+psycopg://stockpilot_app:${DB_APP_PASSWORD:?Run setup-compose.sh}@db:5432/stockpilot_dev
+      REDIS_URL: redis://default:${REDIS_PASSWORD:?Run setup-compose.sh}@redis:6379/0
+      RATE_LIMIT_HMAC_KEY: ${RATE_LIMIT_HMAC_KEY:?Run setup-compose.sh}
+    ports:
+      - 127.0.0.1:8000:8000
+    volumes:
+      - ./backend/app:/app/app:ro
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          python,
+          -c,
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=8)",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  migrate:
+    build: ./backend
+    profiles: [migration]
+    environment:
+      APP_ENV: development
+      APP_RUNTIME: compose
+      MIGRATION_DATABASE_URL: postgresql+psycopg://stockpilot_owner:${DB_OWNER_PASSWORD:?Run setup-compose.sh}@db:5432/stockpilot_dev
+    command: [alembic, upgrade, head]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    environment:
+      APP_RUNTIME: compose
+      BACKEND_ORIGIN: http://api:8000
+      WATCHPACK_POLLING: "true"
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - ./frontend/src:/app/src:ro
+    depends_on:
+      api: { condition: service_healthy }
+
+  worker:
+    build: ./ml
+    profiles: [ml]
+    network_mode: none
+
+volumes:
+  postgres-data:

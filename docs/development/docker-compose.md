@@ -1,0 +1,177 @@
+# Docker Compose 開発環境
+
+- 対象: Phase 3-H（ローカル開発基盤）
+- 検証日: 2026-12-04
+- 状態: 基盤実装・動作検証済み。公開環境・業務機能の受入完了ではない。
+
+## 1. 構成
+
+| サービス | 役割                                     | ホスト公開               |
+| -------- | ---------------------------------------- | ------------------------ |
+| db       | PostgreSQL 17、永続ボリューム            | なし                     |
+| redis    | Redis 7.4、一時レート制限ストア          | なし                     |
+| api      | FastAPI、開発用reload                    | 127.0.0.1:8000           |
+| web      | Next.js、開発サーバー                    | 127.0.0.1:3000           |
+| migrate  | Alembic、migration profile               | なし                     |
+| worker   | MLスモーク、ml profile                   | なし、network_mode: none |
+| poc      | Next.js/FastAPI同居、追加Composeファイル | 127.0.0.1:3001           |
+
+通常構成は4サービス。既存の単体DB・Redis開発/テスト環境とは独立する。
+Python 3.12.11、Node 24.16.0、uv 0.12.23、pnpm 10.33.0。
+ベースイメージはDockerfile/compose.yamlでdigest固定、依存は各lockfileで管理する。
+MLのaptパッケージは個別バージョン未固定であり、完全なビット単位再現性は保証しない。
+
+## 2. 前提と初回起動
+
+Docker Desktop/Compose v2、bash、opensslを用意する。検証環境はIntel Mac、macOS 12.7.6、Docker Engine 28.1.1、Compose 2.35.1。Apple Silicon/CIは未検証。
+ルートで実行する。既存の `.env.compose` がある場合は生成を省略する。
+
+```bash
+bash scripts/setup-compose.sh
+docker compose --env-file .env.compose config --quiet
+docker compose --env-file .env.compose up -d --wait db redis
+docker compose --env-file .env.compose build api
+docker compose --env-file .env.compose run --rm migrate
+docker compose --env-file .env.compose build web
+docker compose --env-file .env.compose up -d --wait
+```
+
+setupは秘密を乱数生成し、既存ファイルや既存DBボリュームがある場合は上書きしない。`.env.compose` は0600、Git除外。紛失時は既存DBを削除せず認証情報の復旧を検討する。
+マイグレーションは明示実行する。API起動時の自動upgradeは行わない。
+
+## 3. 通常操作
+
+```bash
+docker compose --env-file .env.compose up -d --wait
+docker compose --env-file .env.compose ps -a
+curl -f http://127.0.0.1:8000/api/v1/health/live
+curl -f http://127.0.0.1:8000/api/v1/health/ready
+curl -f http://localhost:3000/api/v1/health/live
+```
+
+Webはhttp://localhost:3000。Webには独立したhealthcheckがないため、HTTPで確認する。
+APIのliveはプロセス、readyはDBリビジョン・Redis・HMAC設定を確認する。
+APIとWebのソースは読み取り専用bind mountで反映する。依存・設定・マイグレーション変更時は対象イメージを再ビルドし、必要に応じてmigrateを実行する。
+
+```bash
+docker compose --env-file .env.compose stop
+```
+
+コンテナ・ネットワークの削除が必要なら `docker compose --env-file .env.compose down` を使用する。DBボリュームは保持する。`down -v`、全体pruneは禁止する（他プロジェクトの資産も保護する）。
+
+## 4. PostgreSQL・Redis
+
+DB名stockpilot_dev、ボリュームstockpilot-dev_postgres-data。postgresは管理者、stockpilot_ownerは移行、stockpilot_appは業務接続。appはpublic CREATE不可、alembic_versionはSELECTのみ。初期化スクリプトは専用Dockerfileで0644としてコピーし、公式entrypointからsourceされる。
+TCP認証はSCRAM-SHA-256。Unixソケットのtrustは開発管理用に残す。コンテナ内部へのアクセスは信頼された開発者に限定する。pg_isreadyは認証成功を保証しない。
+
+Redisはrequirepass、protected-mode yes、64MiB、noeviction、RDB/AOF無効、/dataはtmpfs。再起動でレート制限状態は失われる。業務データは保存しない。
+
+### 4.1 旧Composeボリュームの認証設定更新
+
+初期化済みボリュームにはPOSTGRES_INITDB_ARGSの変更が自動反映されない。旧環境でのみ、以下を実施する。新規環境はまず認証ルールを確認する。
+
+```bash
+docker compose --env-file .env.compose exec -T -u postgres db \
+  sh -eu -c '
+    file="$PGDATA/pg_hba.conf"
+    backup="$file.bak.$(date +%Y%m%d%H%M%S)"
+    cp -p "$file" "$backup"
+    sed -E "/^[[:space:]]*host[[:space:]]/s/[[:space:]]trust([[:space:]]|$)/ scram-sha-256\1/" "$backup" > "$file"
+    echo "Backup created: $backup"
+  '
+docker compose --env-file .env.compose exec -T db \
+  psql -U postgres -d stockpilot_dev -c "SELECT line_number, type, address, auth_method, error FROM pg_hba_file_rules ORDER BY line_number;"
+```
+
+構文エラーとTCP trustが0件であることを確認してから再読み込みする。異常時はバックアップを復元し、再読み込み前に原因を調査する。
+
+```bash
+docker compose --env-file .env.compose exec -T db \
+  psql -U postgres -d stockpilot_dev -c 'SELECT pg_reload_conf();'
+docker compose --env-file .env.compose exec -T db \
+  sh -c 'PGPASSWORD=invalid-password psql -h 127.0.0.1 -U stockpilot_app -d stockpilot_dev -w -c "SELECT 1;"'
+```
+
+誤ったパスワードは拒否されることが正常。正しい認証情報は表示せず検証する。
+
+```bash
+docker compose --env-file .env.compose exec -T db \
+  sh -c 'PGPASSWORD="$DB_APP_PASSWORD" psql -h 127.0.0.1 -U stockpilot_app -d stockpilot_dev -w -c "SELECT current_user, current_database();"'
+docker compose --env-file .env.compose up -d --wait
+```
+
+再作成後も認証ルール、Alembic revision、HTTP疎通を確認する。新規ボリュームでのSCRAM初期化確認はPhase 3-Kに残す。
+
+## 5. MLスモーク
+
+```bash
+docker compose --env-file .env.compose --profile ml build worker
+docker compose --env-file .env.compose --profile ml run --rm --no-deps worker
+```
+
+人工365日、seed42、学習292/評価73。baseline MAE 4.140270、LightGBM MAE 1.957472、再現性・joblib round trip PASS。実データの予測精度・業務KPIではない。常駐予測Workerは未実装。Notebookはホストで使用する。
+
+## 6. 同一コンテナPoC
+
+公開構成の技術検証のみ。開発DB/Redisを共有するため公開デモとして利用しない。初回起動とmigrationを済ませてから実行する。
+
+```bash
+docker compose --env-file .env.compose stop api web
+docker compose --env-file .env.compose -f compose.yaml -f compose.poc.yaml --profile poc build poc
+docker compose --env-file .env.compose -f compose.yaml -f compose.poc.yaml --profile poc up -d --wait --wait-timeout 120 poc
+curl -f http://127.0.0.1:3001/
+curl -f http://127.0.0.1:3001/api/v1/health/live
+docker port stockpilot-dev-poc-1
+```
+
+Next.jsはproduction build/start、FastAPIは127.0.0.1:8000のみ。UID/GID10001、init有効、Supervisorが両プロセスを監視し異常終了時に他方を停止する。Next.jsにはDB/Redis/HMAC等の環境変数を渡さないが、同一UID・同一コンテナでありセキュリティ境界ではない。公開ポートはホストloopbackの3001のみ。
+
+```bash
+docker compose --env-file .env.compose -f compose.yaml -f compose.poc.yaml --profile poc stop poc
+docker compose --env-file .env.compose -f compose.yaml -f compose.poc.yaml --profile poc rm -f poc
+docker compose --env-file .env.compose up -d --wait
+```
+
+PoCは通常構成と同時に起動しない運用とする。restartはno。ML同居、TLS、外部サービス、実負荷は未検証。
+
+## 7. 検証結果（2026-12-04）
+
+| 項目                    | 結果                                                  |
+| ----------------------- | ----------------------------------------------------- |
+| 通常起動、Web/API通信   | HTTP 200、ブラウザ確認済み                            |
+| DB/Redis単独・同時停止  | live 200、ready 503、復旧後200                        |
+| DB永続化                | 再起動・再作成後に確認、検証用表削除済み              |
+| migration再実行         | 0001_foundation維持                                   |
+| hot reload              | API/Web確認済み                                       |
+| コンテナ内テスト        | Backend21、Frontend12、ML7成功、DB/Redis統合9件skip   |
+| ローカル回帰            | Backend30、Frontend12、ML7成功、失敗0                 |
+| 静的解析・Next.js build | 成功                                                  |
+| PoC                     | 655MB、build57.1秒、観測メモリ151.5MiB                |
+| PoC異常終了             | 両子プロセスの異常検知・連動停止、Frontend異常時exit1 |
+| PoC正常停止             | exit0、0.4秒、復旧確認済み                            |
+| 認証・権限              | Redis認証、DB権限、TCP SCRAM修正後の拒否/成功確認     |
+| Git・ポート             | lockfile維持、秘密ファイル除外、loopback限定          |
+
+ローカルcoverageはBackend91%、Frontend statements94.73%、ML97%。Backend/MLは分岐を含む指標。テスト結果はTCP認証設定修正前、修正後は接続・readiness・Git差分を再確認した。Starlette非推奨警告1件は残存。PoCの数値は単発観測で性能受入ではない。
+
+## 8. トラブルシューティングと安全管理
+
+- DB初期化スクリプトのPermission denied: bind mountではなく専用Dockerfileを使用する。
+- Backend buildで.python-version不足: backend/.python-versionを維持する。
+- ready 503: DB/Redisの稼働、migration、HMAC設定を確認する。
+- コンテナテストの環境変数混入: Backend unit fixture、Frontend testの環境分離を維持する。
+- configの通常出力、inspect、環境変数には秘密が含まれる。共有しない。
+- 各ビルド後に `df -h .` と `docker system df` を確認する。空き10GiB未満なら追加ビルドを中断する（暫定基準）。最終観測22GiB。全体pruneは行わない。
+
+## 9. 残存課題・引き継ぎ
+
+| 工程        | 課題                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| Phase 3-I   | Compose専用テスト環境、Starlette警告、Supervisor自動テスト、Playwright                                        |
+| Phase 3-J   | CI、実DB/Redis、依存監査・イメージ脆弱性確認                                                                  |
+| Phase 3-K   | fresh clone/新規DBのSCRAM初期化、再現性、手順検証                                                             |
+| Phase 4以降 | 業務APIの認証/CSRF、レート制限適用・lease・Redis再試行とLua部分失敗、専用物理接続での冪等処理、動的schema判定 |
+| Phase 7以降 | 実予測Worker、モデル管理、障害時の終端処理                                                                    |
+| Phase 8/9   | 公開TLS、秘密管理、Unixソケット認証、外部サービス、負荷・復旧・セキュリティ受入                               |
+
+INF-003/005/008/009/018/021の基盤検証を実施した。INF-004/010/011/012/014/015/016の全要件充足は未判定。公開可否は後続工程で判断する。

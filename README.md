@@ -5,6 +5,7 @@
 **経験や勘に頼った在庫管理から、データに基づく在庫管理へ。**
 
 > 開発中：現在はPhase 3（開発環境構築）を進めています。
+> Docker Compose開発基盤と公開構成のローカルPoCを検証済みです。
 > 業務機能、需要予測モデルおよび公開デモは未実装です。
 
 ## 1. プロジェクト概要
@@ -207,6 +208,10 @@ StockPilot/
 │   ├── development/     # 開発環境・開発手順
 │   ├── testing/         # テスト計画・結果
 │   └── operations/      # 運用手順
+├── docker/              # PostgreSQL初期化・公開構成PoC
+├── scripts/             # 開発環境セットアップ
+├── compose.yaml
+├── compose.poc.yaml
 ├── .editorconfig
 ├── .env.example
 ├── .gitattributes
@@ -230,8 +235,8 @@ StockPilot/
 | Node.js    | 24.16.0           |
 | uv         | 0.12.23           |
 | pnpm       | 10.33.0           |
-| PostgreSQL | 17系（採用予定）  |
-| Redis      | 7.4系（第一候補） |
+| PostgreSQL | 17系（検証: 17.12）  |
+| Redis      | 7.4系（検証: 7.4.12） |
 
 PythonとNode.jsのバージョンは、
 ルートのバージョン設定ファイルで管理します。
@@ -258,11 +263,33 @@ docker --version
 docker compose version
 ```
 
-現時点ではアプリケーションの実行環境を構築中です。
+### Docker Composeによる初回起動
 
-アプリケーションの起動手順、
-データベースのセットアップ手順、
-テスト実行手順はPhase 3で順次追加します。
+リポジトリルートで実行します。既存の `.env.compose` がある場合は生成手順を省略してください。
+
+```bash
+bash scripts/setup-compose.sh
+docker compose --env-file .env.compose config --quiet
+docker compose --env-file .env.compose up -d --wait db redis
+docker compose --env-file .env.compose build api
+docker compose --env-file .env.compose run --rm migrate
+docker compose --env-file .env.compose build web
+docker compose --env-file .env.compose up -d --wait
+```
+
+Web: http://localhost:3000 / API: http://127.0.0.1:8000。
+
+```bash
+curl -f http://127.0.0.1:8000/api/v1/health/ready
+curl -f http://localhost:3000/api/v1/health/live
+```
+
+停止は `docker compose --env-file .env.compose stop`。DBボリュームと秘密情報を保持します。
+`down -v` や全体の prune は実行しないでください。
+
+MLスモーク実行、PoC、既存DBの認証設定更新、障害対応は
+[Docker Compose開発ガイド](docs/development/docker-compose.md)を参照してください。
+公開用設定やCompose専用テスト環境は未完成です。
 
 詳細は[開発環境定義書](docs/development/development-environment.md)を参照してください。
 
@@ -329,6 +356,10 @@ docker compose version
 ### 開発環境
 
 - [開発環境定義書](docs/development/development-environment.md)
+- [Docker Compose開発ガイド](docs/development/docker-compose.md)
+- [PostgreSQL開発ガイド](docs/development/database-development.md)
+- [Redis開発ガイド](docs/development/redis-development.md)
+- [ML開発ガイド](docs/development/ml-development.md)
 
 ## 13. ライセンス
 

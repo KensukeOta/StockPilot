@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "test", "production"] = "development"
+    app_runtime: Literal["local", "compose"] = "local"
     app_origin: str = "http://localhost:3000"
     database_url: SecretStr | None = None
     migration_database_url: SecretStr | None = None
@@ -52,4 +53,6 @@ class Settings(BaseSettings):
     def validate_foundation_environment(self) -> "Settings":
         if self.app_env == "production" or self.demo_mode:
             raise ValueError("Public deployment is not supported in Phase 3-C")
+        if self.app_runtime == "compose" and self.app_env != "development":
+            raise ValueError("Compose supports development only")
         return self

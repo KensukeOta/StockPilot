@@ -14,9 +14,12 @@ def redis_url(settings: Settings) -> str | None:
     try:
         parts = urlsplit(value)
         port = 16380 if settings.app_env == "test" else 16379
+        host = "127.0.0.1"
+        if settings.app_runtime == "compose":
+            host, port = "redis", 6379
         if (
             parts.scheme != "redis"
-            or parts.hostname != "127.0.0.1"
+            or parts.hostname != host
             or parts.port != port
             or parts.username != "default"
             or not parts.password
