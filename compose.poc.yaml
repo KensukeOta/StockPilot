@@ -1,0 +1,45 @@
+services:
+  poc:
+    profiles: [poc]
+
+    build:
+      context: ./docker/poc
+      dockerfile: Dockerfile
+      additional_contexts:
+        backend: ./backend
+        frontend: ./frontend
+
+    environment:
+      APP_ENV: development
+      APP_RUNTIME: compose
+      APP_ORIGIN: http://localhost:3001
+      DATABASE_URL: postgresql+psycopg://stockpilot_app:${DB_APP_PASSWORD:?Run setup-compose.sh}@db:5432/stockpilot_dev
+      REDIS_URL: redis://default:${REDIS_PASSWORD:?Run setup-compose.sh}@redis:6379/0
+      RATE_LIMIT_HMAC_KEY: ${RATE_LIMIT_HMAC_KEY:?Run setup-compose.sh}
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    ports:
+      - 127.0.0.1:3001:3000
+
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    init: true
+    restart: "no"
+    stop_grace_period: 25s
+
+    healthcheck:
+      test:
+        [
+          CMD,
+          python,
+          -c,
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=8); urllib.request.urlopen('http://127.0.0.1:3000/api/v1/health/live', timeout=8)",
+        ]
+      interval: 10s
+      timeout: 20s
+      retries: 6
+      start_period: 30s

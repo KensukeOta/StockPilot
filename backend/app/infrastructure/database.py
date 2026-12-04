@@ -23,9 +23,13 @@ def database_url(settings: Settings, *, migration: bool = False) -> URL | None:
             if settings.app_env == "test"
             else (15432, "stockpilot_dev")
         )
+        host = "127.0.0.1"
+        if settings.app_runtime == "compose":
+            host = "db"
+            expected = (5432, "stockpilot_dev")
         if (
             url.drivername != "postgresql+psycopg"
-            or url.host != "127.0.0.1"
+            or url.host != host
             or (url.port, url.database) != expected
             or url.username != ("stockpilot_owner" if migration else "stockpilot_app")
             or not url.password
