@@ -7,6 +7,7 @@ import time
 
 SHUTDOWN_TIMEOUT = 15.0
 POLL_INTERVAL = 0.2
+KILL_TIMEOUT = 3.0
 
 stop_requested = False
 
@@ -79,38 +80,63 @@ def signal_process_group(
         os.killpg(process.pid, signum)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        log(f"Cannot signal process group {process.pid}: signal={signum}")
 
 
-def shutdown(
-    processes: dict[str, subprocess.Popen[bytes]],
-) -> bool:
+def group_alive(process: subprocess.Popen[bytes]) -> bool:
+    process.poll()  # Reap the direct child before checking its group.
+    try:
+        os.killpg(process.pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        # EPERM is not proof that the group has disappeared.
+        return True
+    return True
+
+
+def wait_for_groups(
+    processes: dict[str, subprocess.Popen[bytes]], timeout: float
+) -> dict[str, subprocess.Popen[bytes]]:
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = {
+            name: process for name, process in processes.items() if group_alive(process)
+        }
+        delay = deadline - time.monotonic()
+        if not remaining or delay <= 0:
+            return remaining
+        time.sleep(min(POLL_INTERVAL, delay))
+
+
+def shutdown(processes: dict[str, subprocess.Popen[bytes]]) -> bool:
     log("Stopping child processes")
-
     for process in processes.values():
         signal_process_group(process, signal.SIGTERM)
 
-    deadline = time.monotonic() + SHUTDOWN_TIMEOUT
-    forced = False
+    remaining = wait_for_groups(processes, SHUTDOWN_TIMEOUT)
+    forced = bool(remaining)
+    for name, process in remaining.items():
+        log(f"{name} exceeded shutdown timeout")
+        signal_process_group(process, signal.SIGKILL)
+
+    if remaining:
+        remaining = wait_for_groups(remaining, KILL_TIMEOUT)
 
     for name, process in processes.items():
-        remaining = max(0.0, deadline - time.monotonic())
-
-        try:
-            process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
-            log(f"{name} exceeded shutdown timeout")
-            signal_process_group(process, signal.SIGKILL)
-            forced = True
-
-    for name, process in processes.items():
-        process.wait()
+        process.poll()
         log(f"{name} exited with code {process.returncode}")
-
+    if remaining:
+        log("Process groups remain after forced shutdown")
+        return False
     log("Shutdown complete")
     return not forced
 
 
 def main() -> int:
+    global stop_requested
+    stop_requested = False
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
 
@@ -132,8 +158,10 @@ def main() -> int:
                 if returncode is not None:
                     log(f"Unexpected child exit: {name}, code={returncode}")
                     exit_code = 1
-                    return exit_code
+                    break
 
+            if exit_code:
+                break
             time.sleep(POLL_INTERVAL)
 
     except Exception as exc:

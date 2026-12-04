@@ -13,3 +13,6 @@ data
 artifacts
 outputs
 .git
+test-results
+playwright-report
+blob-report

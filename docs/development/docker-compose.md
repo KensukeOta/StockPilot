@@ -1,6 +1,6 @@
 # Docker Compose 開発環境
 
-- 対象: Phase 3-H（ローカル開発基盤）
+- 対象: Phase 3-H / 3-I（ローカル開発・テスト基盤）
 - 検証日: 2026-12-04
 - 状態: 基盤実装・動作検証済み。公開環境・業務機能の受入完了ではない。
 
@@ -49,7 +49,7 @@ curl -f http://127.0.0.1:8000/api/v1/health/ready
 curl -f http://localhost:3000/api/v1/health/live
 ```
 
-Webはhttp://localhost:3000。Webには独立したhealthcheckがないため、HTTPで確認する。
+Webはhttp://localhost:3000。開発用Webには独立したhealthcheckがないため、HTTPで確認する。
 APIのliveはプロセス、readyはDBリビジョン・Redis・HMAC設定を確認する。
 APIとWebのソースは読み取り専用bind mountで反映する。依存・設定・マイグレーション変更時は対象イメージを再ビルドし、必要に応じてmigrateを実行する。
 
@@ -100,7 +100,7 @@ docker compose --env-file .env.compose exec -T db \
 docker compose --env-file .env.compose up -d --wait
 ```
 
-再作成後も認証ルール、Alembic revision、HTTP疎通を確認する。新規ボリュームでのSCRAM初期化確認はPhase 3-Kに残す。
+再作成後も認証ルール、Alembic revision、HTTP疎通を確認する。Phase 3-Iでテスト専用新規ボリュームのSCRAM初期化を確認済み。開発用のfresh clone検証はPhase 3-Kに残す。
 
 ## 5. MLスモーク
 
@@ -134,7 +134,7 @@ docker compose --env-file .env.compose up -d --wait
 
 PoCは通常構成と同時に起動しない運用とする。restartはno。ML同居、TLS、外部サービス、実負荷は未検証。
 
-## 7. 検証結果（2026-12-04）
+## 7. 検証結果（Phase 3-H、2026-12-04）
 
 | 項目                    | 結果                                                  |
 | ----------------------- | ----------------------------------------------------- |
@@ -152,7 +152,7 @@ PoCは通常構成と同時に起動しない運用とする。restartはno。ML
 | 認証・権限              | Redis認証、DB権限、TCP SCRAM修正後の拒否/成功確認     |
 | Git・ポート             | lockfile維持、秘密ファイル除外、loopback限定          |
 
-ローカルcoverageはBackend91%、Frontend statements94.73%、ML97%。Backend/MLは分岐を含む指標。テスト結果はTCP認証設定修正前、修正後は接続・readiness・Git差分を再確認した。Starlette非推奨警告1件は残存。PoCの数値は単発観測で性能受入ではない。
+ローカルcoverageはBackend91%、Frontend statements94.73%、ML97%。Backend/MLは分岐を含む指標。テスト結果はTCP認証設定修正前、修正後は接続・readiness・Git差分を再確認した。当時のStarlette非推奨警告1件はPhase 3-Iでhttpx2への変更により解消。PoCの数値は単発観測で性能受入ではない。
 
 ## 8. トラブルシューティングと安全管理
 
@@ -161,13 +161,13 @@ PoCは通常構成と同時に起動しない運用とする。restartはno。ML
 - ready 503: DB/Redisの稼働、migration、HMAC設定を確認する。
 - コンテナテストの環境変数混入: Backend unit fixture、Frontend testの環境分離を維持する。
 - configの通常出力、inspect、環境変数には秘密が含まれる。共有しない。
-- 各ビルド後に `df -h .` と `docker system df` を確認する。空き10GiB未満なら追加ビルドを中断する（暫定基準）。最終観測22GiB。全体pruneは行わない。
+- 各ビルド後に `df -h .` と `docker system df` を確認する。空き10GiB未満なら追加ビルドを中断する（暫定基準）。Phase 3-I最終観測16GiB。全体pruneは行わない。
 
 ## 9. 残存課題・引き継ぎ
 
 | 工程        | 課題                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| Phase 3-I   | Compose専用テスト環境、Starlette警告、Supervisor自動テスト、Playwright                                        |
+| Phase 3-I   | 専用テスト環境、Starlette警告解消、Supervisor自動テスト、Playwrightを検証済み |
 | Phase 3-J   | CI、実DB/Redis、依存監査・イメージ脆弱性確認                                                                  |
 | Phase 3-K   | fresh clone/新規DBのSCRAM初期化、再現性、手順検証                                                             |
 | Phase 4以降 | 業務APIの認証/CSRF、レート制限適用・lease・Redis再試行とLua部分失敗、専用物理接続での冪等処理、動的schema判定 |
@@ -175,3 +175,37 @@ PoCは通常構成と同時に起動しない運用とする。restartはno。ML
 | Phase 8/9   | 公開TLS、秘密管理、Unixソケット認証、外部サービス、負荷・復旧・セキュリティ受入                               |
 
 INF-003/005/008/009/018/021の基盤検証を実施した。INF-004/010/011/012/014/015/016の全要件充足は未判定。公開可否は後続工程で判断する。
+
+
+## 10. 専用テスト環境（Phase 3-I）
+
+`compose.test.yaml` は `stockpilot-test` プロジェクトを使用する。開発用Composeとはネットワーク、DB、認証情報、イメージタグを分離する。DB名はstockpilot_test、永続ボリュームはstockpilot-test_postgres-data。Redisは一時ストア。DB/Redisのホスト公開なし。
+
+| サービス | 役割 | ホスト公開 |
+| --- | --- | --- |
+| db-test | PostgreSQL 17、SCRAM TCP認証 | なし |
+| redis-test | Redis 7.4 | なし |
+| api | APP_ENV=test、APP_RUNTIME=compose | 127.0.0.1:8100 |
+| web | Dockerfile.testによるproduction build/start | 127.0.0.1:3100 |
+| migrate | ownerによる明示migration | なし |
+| worker | MLスモーク、ml profile、network none | なし |
+| e2e | Playwright Chromium、e2e profile | なし |
+
+初回のみ `bash scripts/setup-compose-test.sh` で秘密を生成する。既存ファイル・DBボリュームの上書きは禁止。生成ファイルは0600、Git除外。
+
+```bash
+make test-env-build
+make test-env-up
+make test-integration
+make test-e2e
+make coverage-backend-full
+make test-env-down
+```
+
+共通スクリプトはComposeプロジェクト・ファイル・envファイルを固定し、既知の継承Compose変数とテスト認証変数を解除する。Docker context等すべての外部設定を隔離するものではない。信頼できるローカルDockerを使用する。
+
+DB/Redisのhealthy確認、migration、API/Webのhealthy確認、APIコンテナからWebのトップとproxyのHTTP 200確認の順に起動する。Webのhealthcheckも両URLを検証する。起動失敗時は非ゼロで終了しE2Eを開始しない。テストイメージはソースを内包し、変更後の再ビルドが必要。停止はデータを保持するstopであり、自動削除はしない。
+
+開発用Webのdev/HMRと異なり、テスト用Webはproduction build/startを採用する。これは公開環境の受入ではない。詳細な操作と検証結果は[テスト実施ガイド](testing.md)、[テスト基盤検証報告書](../testing/testing-foundation-report.md)を参照。
+
+Supervisorはプロセスグループ単位で停止し、TERM待機15秒、KILL待機3秒を設定する。強制停止・異常終了はexit 1。Phase 3-Iでは独立した自動テストを追加したが、更新後の公開構成PoCイメージ全体の再検証は後続工程に残す。
