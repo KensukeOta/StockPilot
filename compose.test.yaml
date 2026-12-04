@@ -1,0 +1,149 @@
+name: stockpilot-test
+
+services:
+  db-test:
+    image: stockpilot-test-db:local
+    build: ./docker/postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: stockpilot_test
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Run setup-compose-test.sh}
+      POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=scram-sha-256"
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      DB_OWNER_PASSWORD: ${TEST_DB_OWNER_PASSWORD:?Run setup-compose-test.sh}
+      DB_APP_PASSWORD: ${TEST_DB_APP_PASSWORD:?Run setup-compose-test.sh}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, stockpilot_test]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  redis-test:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      REDIS_PASSWORD: ${TEST_REDIS_PASSWORD:?Run setup-compose-test.sh}
+    command:
+      [
+        sh,
+        -c,
+        'umask 077; echo "requirepass $$REDIS_PASSWORD" > /tmp/stockpilot.conf; exec redis-server /tmp/stockpilot.conf --protected-mode yes --save "" --appendonly no --maxmemory 64mb --maxmemory-policy noeviction',
+      ]
+    tmpfs:
+      - /data
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    image: stockpilot-test-api:local
+    build: ./backend
+    environment:
+      APP_ENV: test
+      APP_RUNTIME: compose
+      APP_ORIGIN: http://localhost:3100
+      DATABASE_URL: postgresql+psycopg://stockpilot_app:${TEST_DB_APP_PASSWORD:?Run setup-compose-test.sh}@db-test:5432/stockpilot_test
+      REDIS_URL: redis://default:${TEST_REDIS_PASSWORD:?Run setup-compose-test.sh}@redis-test:6379/0
+      RATE_LIMIT_HMAC_KEY: ${TEST_RATE_LIMIT_HMAC_KEY:?Run setup-compose-test.sh}
+    ports:
+      - 127.0.0.1:8100:8000
+    depends_on:
+      db-test: { condition: service_healthy }
+      redis-test: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          python,
+          -c,
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=8)",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  migrate:
+    image: stockpilot-test-api:local
+    build: ./backend
+    profiles: [migration]
+    environment:
+      APP_ENV: test
+      APP_RUNTIME: compose
+      MIGRATION_DATABASE_URL: postgresql+psycopg://stockpilot_owner:${TEST_DB_OWNER_PASSWORD:?Run setup-compose-test.sh}@db-test:5432/stockpilot_test
+    command: [alembic, upgrade, head]
+    depends_on:
+      db-test: { condition: service_healthy }
+
+  web:
+    image: stockpilot-test-web:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.test
+    environment:
+      APP_RUNTIME: compose
+      BACKEND_ORIGIN: http://api:8000
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - 127.0.0.1:3100:3000
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          async function check() {
+            for (const path of ["/", "/api/v1/health/live"]) {
+              const response = await fetch(
+                "http://127.0.0.1:3000" + path,
+                {
+                  redirect: "error",
+                  signal: AbortSignal.timeout(5000)
+                }
+              );
+              if (response.status !== 200) {
+                throw new Error("Unexpected HTTP status: " + response.status);
+              }
+              await response.text();
+            }
+          }
+          check().catch(() => process.exit(1));
+      interval: 5s
+      timeout: 12s
+      retries: 12
+      start_period: 10s
+
+  worker:
+    image: stockpilot-test-worker:local
+    build: ./ml
+    profiles: [ml]
+    network_mode: none
+
+  e2e:
+    image: stockpilot-test-e2e:local
+    build:
+      context: ./frontend
+      dockerfile: ../docker/playwright/Dockerfile
+    profiles: [e2e]
+    environment:
+      E2E_BASE_URL: http://web:3000
+    init: true
+    shm_size: 512mb
+    volumes:
+      - ./frontend/test-results:/app/test-results
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  postgres-data:

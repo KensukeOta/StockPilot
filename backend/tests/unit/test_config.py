@@ -4,12 +4,6 @@ from pydantic import ValidationError
 from app.core.config import Settings
 
 
-@pytest.fixture(autouse=True)
-def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in Settings.model_fields:
-        monkeypatch.delenv(name.upper(), raising=False)
-
-
 def test_defaults() -> None:
     settings = Settings(_env_file=None)
     assert settings.app_env == "development"
@@ -30,6 +24,11 @@ def test_environment_override(monkeypatch: pytest.MonkeyPatch) -> None:
         "ftp://host",
         "http://user:secret@host",
         "http://host:bad",
+        "http://host:0",
+        "http://host?x=1",
+        "http://host#fragment",
+        "http://host/",
+        "http://host name",
     ],
 )
 def test_invalid_origin(origin: str) -> None:

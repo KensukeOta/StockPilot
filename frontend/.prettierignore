@@ -6,3 +6,6 @@ next-env.d.ts
 .env.local
 .env
 *.tsbuildinfo
+test-results
+playwright-report
+blob-report

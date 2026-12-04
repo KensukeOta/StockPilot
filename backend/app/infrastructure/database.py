@@ -25,8 +25,8 @@ def database_url(settings: Settings, *, migration: bool = False) -> URL | None:
         )
         host = "127.0.0.1"
         if settings.app_runtime == "compose":
-            host = "db"
-            expected = (5432, "stockpilot_dev")
+            host = "db-test" if settings.app_env == "test" else "db"
+            expected = (5432, expected[1])
         if (
             url.drivername != "postgresql+psycopg"
             or url.host != host

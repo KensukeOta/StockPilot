@@ -6,6 +6,7 @@
 
 > 開発中：現在はPhase 3（開発環境構築）を進めています。
 > Docker Compose開発基盤と公開構成のローカルPoCを検証済みです。
+> 専用テスト環境と共通品質確認コマンドを構築し、基盤テスト138件の成功を確認済みです。
 > 業務機能、需要予測モデルおよび公開デモは未実装です。
 
 ## 1. プロジェクト概要
@@ -211,6 +212,8 @@ StockPilot/
 ├── docker/              # PostgreSQL初期化・公開構成PoC
 ├── scripts/             # 開発環境セットアップ
 ├── compose.yaml
+├── compose.test.yaml
+├── Makefile
 ├── compose.poc.yaml
 ├── .editorconfig
 ├── .env.example
@@ -289,7 +292,27 @@ curl -f http://localhost:3000/api/v1/health/live
 
 MLスモーク実行、PoC、既存DBの認証設定更新、障害対応は
 [Docker Compose開発ガイド](docs/development/docker-compose.md)を参照してください。
-公開用設定やCompose専用テスト環境は未完成です。
+公開用設定は未完成です。
+
+### テスト・品質確認
+
+ローカル依存関係を準備したうえで、ルートから実行します。
+
+```bash
+make quality
+# 初回のみ（既存の環境ファイルがない場合）
+bash scripts/setup-compose-test.sh
+make test-env-build
+make test-full
+make coverage-backend-full
+make test-env-down
+```
+
+テスト専用Composeは `stockpilot-test` を使用し、開発環境と分離します。
+ソース・依存関係変更後はテストイメージを再ビルドしてください。
+詳細は[テスト実施ガイド](docs/development/testing.md)と
+[テスト基盤検証報告書](docs/testing/testing-foundation-report.md)を参照してください。
+CIはPhase 3-Jで構築予定です。
 
 詳細は[開発環境定義書](docs/development/development-environment.md)を参照してください。
 
@@ -360,6 +383,12 @@ MLスモーク実行、PoC、既存DBの認証設定更新、障害対応は
 - [PostgreSQL開発ガイド](docs/development/database-development.md)
 - [Redis開発ガイド](docs/development/redis-development.md)
 - [ML開発ガイド](docs/development/ml-development.md)
+
+- [テスト実施ガイド](docs/development/testing.md)
+
+### テスト結果
+
+- [テスト基盤検証報告書](docs/testing/testing-foundation-report.md)
 
 ## 13. ライセンス
 

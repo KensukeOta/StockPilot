@@ -76,3 +76,63 @@ test("local rejects compose upstream", async () => {
   expect((await GET()).status).toBe(503);
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+test("preserves upstream request ID", async () => {
+  const id = "12345678-1234-4234-8234-123456789abc";
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ status: "ok" }, { headers: { "x-request-id": id } }),
+      ),
+  );
+  const response = await GET();
+  expect(response.headers.get("x-request-id")).toBe(id);
+  expect(await response.json()).toEqual({ status: "ok" });
+});
+
+test("replaces invalid upstream request ID", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { status: "ok" },
+          { headers: { "x-request-id": "invalid" } },
+        ),
+      ),
+  );
+  const response = await GET();
+  expect(response.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/i);
+});
+
+test.each([
+  () => Response.json({ status: "wrong" }),
+  () => Response.json({ status: "ok" }, { status: 500 }),
+  () => new Response("invalid"),
+])("rejects invalid upstream response %#", async (makeResponse) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(makeResponse()));
+  const response = await GET();
+  expect(response.status).toBe(503);
+  expect(response.headers.get("content-type")).toContain(
+    "application/problem+json",
+  );
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toMatchObject({
+    status: 503,
+    code: "UPSTREAM_UNAVAILABLE",
+    request_id: response.headers.get("x-request-id"),
+  });
+});
+
+test("does not disclose upstream exception", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockRejectedValue(new Error("private-upstream-detail")),
+  );
+  const response = await GET();
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain("private-upstream-detail");
+});

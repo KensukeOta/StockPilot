@@ -53,6 +53,4 @@ class Settings(BaseSettings):
     def validate_foundation_environment(self) -> "Settings":
         if self.app_env == "production" or self.demo_mode:
             raise ValueError("Public deployment is not supported in Phase 3-C")
-        if self.app_runtime == "compose" and self.app_env != "development":
-            raise ValueError("Compose supports development only")
         return self

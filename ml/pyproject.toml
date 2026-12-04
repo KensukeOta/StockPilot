@@ -43,6 +43,11 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 
+markers = [
+  "unit: isolated ML unit tests",
+  "integration: local model training and artifact smoke tests",
+]
+
 [tool.coverage.run]
 branch = true
 source = ["stockpilot_ml"]
