@@ -234,10 +234,10 @@ StockPilot/
 
 | 技術       | バージョン        |
 | ---------- | ----------------- |
-| Python     | 3.12.11           |
-| Node.js    | 24.16.0           |
-| uv         | 0.12.23           |
-| pnpm       | 10.33.0           |
+| Python     | 3.12.16           |
+| Node.js    | 24.23.0           |
+| uv         | 0.13.13           |
+| pnpm       | 10.34.9           |
 | PostgreSQL | 17系（検証: 17.12）  |
 | Redis      | 7.4系（検証: 7.4.12） |
 
@@ -312,7 +312,7 @@ make test-env-down
 ソース・依存関係変更後はテストイメージを再ビルドしてください。
 詳細は[テスト実施ガイド](docs/development/testing.md)と
 [テスト基盤検証報告書](docs/testing/testing-foundation-report.md)を参照してください。
-CIはPhase 3-Jで構築予定です。
+CIはPhase 3-Jで構築済みです。mainへのPR・pushおよび手動実行に対応し、5ジョブを品質ゲートとします。詳細は[CI運用ガイド](docs/development/ci.md)と[CI基盤検証報告書](docs/testing/ci-foundation-report.md)を参照してください。
 
 詳細は[開発環境定義書](docs/development/development-environment.md)を参照してください。
 

@@ -8,7 +8,7 @@ Phase 3-E。ローカル専用。開発用15432、テスト用15433、別コン�
 
 ## マイグレーションとテスト
 
-backendで `uv lock --python 3.12.11`、`uv sync --locked --python 3.12.11` を実行。
+backendで `uv lock --python 3.12.16`、`uv sync --locked --python 3.12.16` を実行。
 
 ```bash
 ( set -a; source .env.db.dev; set +a; uv run --locked alembic upgrade head )

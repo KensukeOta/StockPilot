@@ -6,7 +6,7 @@ Phase 3-Gでは独立したuv環境、人工データ、学習・評価・推論
 
 ## 環境構築
 
-Python 3.12.11、uv 0.12.23。既存のbackend仮想環境を解除して `ml/` へ移動する。初回のロック生成は `uv lock`、以降は `uv sync --locked --group notebook` を使用する。`uv.lock` はGit管理する。実行時依存関係のみ必要な場合は `uv sync --locked --no-dev` を使用する。Notebookグループは明示的に指定する。
+Python 3.12.16、uv 0.13.13。既存のbackend仮想環境を解除して `ml/` へ移動する。初回のロック生成は `uv lock`、以降は `uv sync --locked --group notebook` を使用する。`uv.lock` はGit管理する。実行時依存関係のみ必要な場合は `uv sync --locked --no-dev` を使用する。Notebookグループは明示的に指定する。
 
 macOS IntelではLightGBMのOpenMP依存を確認する。既存libompを優先し、インポート・学習に失敗した場合はエラーを調査する。安易なグローバル更新は行わない。対応困難な場合はPhase 3-HのLinux環境で検証する。
 
@@ -24,4 +24,4 @@ mypyはstrictを使用する。型情報が提供されない場合に限りskle
 
 ## 後続工程
 
-Docker・Linux互換性は3-H、品質管理の最終整備は3-I、CIは3-J、クリーンクローン検証は3-K。正式なデータ取得元・ライセンス・版・ハッシュ、モデル評価、推論契約はPhase 6・7で管理する。バックエンドの依存関係は本工程では変更しない。
+Docker・Linux互換性は3-H、品質管理の最終整備は3-I、CIは3-Jで導入済み（[CI運用ガイド](ci.md)）、クリーンクローン検証は3-K。正式なデータ取得元・ライセンス・版・ハッシュ、モデル評価、推論契約はPhase 6・7で管理する。バックエンドの依存関係は本工程では変更しない。

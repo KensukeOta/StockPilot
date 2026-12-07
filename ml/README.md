@@ -4,7 +4,7 @@
 
 ## セットアップ
 
-`ml/` で実行する。Python 3.12.11、uv 0.12.23を使用する。
+`ml/` で実行する。Python 3.12.16、uv 0.13.13を使用する。
 
 ```bash
 uv sync --locked --group notebook
@@ -20,3 +20,5 @@ uv run --locked --group notebook jupyter lab --ip=127.0.0.1 --no-browser
 Notebookは `notebooks/00_environment_check.ipynb` を開き、ML環境のPythonカーネルで実行する。出力を消去してから保存する。
 
 詳細は [機械学習開発環境](../docs/development/ml-development.md) を参照。
+
+CIの実行仕様は[CI運用ガイド](../docs/development/ci.md)を参照。
