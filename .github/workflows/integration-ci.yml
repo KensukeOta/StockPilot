@@ -1,0 +1,61 @@
+name: Integration CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate isolated credentials
+        run: |
+          bash scripts/setup-compose-test.sh
+          while IFS="=" read -r key value; do
+            echo "::add-mask::$value"
+          done < .env.compose.test
+      - name: Build test images
+        run: |
+          docker compose --project-name stockpilot-test --env-file .env.compose.test --file compose.test.yaml build db-test api web
+          docker compose --project-name stockpilot-test --env-file .env.compose.test --file compose.test.yaml --profile e2e build e2e
+      - name: Run full backend coverage
+        run: |
+          make coverage-backend-full
+      - name: Run Playwright E2E
+        run: |
+          make test-e2e
+      - name: Collect service status
+        if: ${{ failure() }}
+        run: |
+          if [ -f .env.compose.test ]; then
+            docker compose --project-name stockpilot-test --env-file .env.compose.test --file compose.test.yaml ps -a
+          fi
+      - name: Upload E2E diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-diagnostics
+          path: frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Remove isolated test environment
+        if: ${{ always() }}
+        run: |
+          if [ -f .env.compose.test ]; then
+            docker compose --project-name stockpilot-test --env-file .env.compose.test --file compose.test.yaml --profile migration --profile ml --profile e2e down --volumes --remove-orphans
+            rm -f .env.compose.test
+          fi

@@ -1,7 +1,11 @@
-FROM node:24.16.0-bookworm-slim@sha256:2c87ef9bd3c6a3bd4b472b4bec2ce9d16354b0c574f736c476489d09f560a203
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 WORKDIR /app
-RUN npm install --global pnpm@10.33.0 && npm cache clean --force
+RUN npm install --global pnpm@10.34.9 && npm cache clean --force
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+RUN chown -R node:node /app
+
+USER node
+
 CMD ["pnpm", "exec", "next", "dev", "--hostname", "0.0.0.0"]
