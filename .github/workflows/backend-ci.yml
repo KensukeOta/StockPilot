@@ -1,0 +1,85 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          python-version: "3.12.16"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install and check backend
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked mypy
+      - name: Backend tests and coverage
+        working-directory: backend
+        run: |
+          uv run --locked pytest -m "unit or api" -W error --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=test-results.xml
+      - name: Upload backend-reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-reports
+          path: |
+            backend/coverage.xml
+            backend/test-results.xml
+          retention-days: 7
+          if-no-files-found: warn
+  supervisor-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          python-version: "3.12.16"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install backend tools
+        working-directory: backend
+        run: |
+          uv sync --locked
+      - name: Supervisor checks and tests
+        working-directory: docker/poc
+        run: |
+          ../../backend/.venv/bin/ruff check supervisor.py tests
+          ../../backend/.venv/bin/ruff format --check supervisor.py tests
+          ../../backend/.venv/bin/mypy
+          ../../backend/.venv/bin/python -m pytest -W error --cov --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=test-results.xml
+      - name: Upload supervisor-reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supervisor-reports
+          path: |
+            docker/poc/coverage.xml
+            docker/poc/test-results.xml
+          retention-days: 7
+          if-no-files-found: warn

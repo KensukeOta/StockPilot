@@ -1,7 +1,8 @@
 # Docker Compose 開発環境
 
-- 対象: Phase 3-H / 3-I（ローカル開発・テスト基盤）
-- 検証日: 2026-12-04
+- 対象: Phase 3-H / 3-I / 3-J（ローカル開発・テスト・CI基盤）
+- 初回検証日: 2026-12-04
+- 更新日: 2026-12-07
 - 状態: 基盤実装・動作検証済み。公開環境・業務機能の受入完了ではない。
 
 ## 1. 構成
@@ -17,13 +18,13 @@
 | poc      | Next.js/FastAPI同居、追加Composeファイル | 127.0.0.1:3001           |
 
 通常構成は4サービス。既存の単体DB・Redis開発/テスト環境とは独立する。
-Python 3.12.11、Node 24.16.0、uv 0.12.23、pnpm 10.33.0。
+Python 3.12.16、Node 24.23.0、uv 0.13.13、pnpm 10.34.9。
 ベースイメージはDockerfile/compose.yamlでdigest固定、依存は各lockfileで管理する。
 MLのaptパッケージは個別バージョン未固定であり、完全なビット単位再現性は保証しない。
 
 ## 2. 前提と初回起動
 
-Docker Desktop/Compose v2、bash、opensslを用意する。検証環境はIntel Mac、macOS 12.7.6、Docker Engine 28.1.1、Compose 2.35.1。Apple Silicon/CIは未検証。
+Docker Desktop/Compose v2、bash、opensslを用意する。検証環境はIntel Mac、macOS 12.7.6、Docker Engine 28.1.1、Compose 2.35.1。Apple Siliconは未検証。Phase 3-JでLinux CIの専用テスト構成を検証済み。開発用Compose・ML・PoCの更新後の再検証は別途必要。
 ルートで実行する。既存の `.env.compose` がある場合は生成を省略する。
 
 ```bash
@@ -168,7 +169,7 @@ PoCは通常構成と同時に起動しない運用とする。restartはno。ML
 | 工程        | 課題                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
 | Phase 3-I   | 専用テスト環境、Starlette警告解消、Supervisor自動テスト、Playwrightを検証済み |
-| Phase 3-J   | CI、実DB/Redis、依存監査・イメージ脆弱性確認                                                                  |
+| Phase 3-J   | CI・実DB/Redis検証済み。依存監査・イメージ監査を実施し、残存課題は[CI基盤検証報告書](../testing/ci-foundation-report.md)で管理。                                                                  |
 | Phase 3-K   | fresh clone/新規DBのSCRAM初期化、再現性、手順検証                                                             |
 | Phase 4以降 | 業務APIの認証/CSRF、レート制限適用・lease・Redis再試行とLua部分失敗、専用物理接続での冪等処理、動的schema判定 |
 | Phase 7以降 | 実予測Worker、モデル管理、障害時の終端処理                                                                    |

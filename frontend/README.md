@@ -1,6 +1,6 @@
 # StockPilot Frontend
 
-Phase 3-D の開発専用基盤。Node.js 24.16.0 / pnpm 10.33.0 を使用する。
+Phase 3-D の開発専用基盤。Node.js 24.23.0 / pnpm 10.34.9 を使用する。
 
 ## セットアップ
 
@@ -31,5 +31,5 @@ pnpm start
 - BACKEND_ORIGIN はサーバー専用。現段階では HTTP の IPv4 loopback のみ許可する。
 - Docker 内部通信・認証・Cookie・CSRF・CSP・本番公開対策は後続工程で実装する。
 - 本番ビルドはローカル確認用であり公開可能性を保証しない。
-- Recharts と Playwright は必要となる後続工程で導入する。
-- カバレッジ強制閾値は Phase 3-I で設定する。
+- Playwright は Phase 3-I で導入済み。Recharts は必要となる後続工程で導入する。
+- カバレッジ強制閾値は未設定。Phase 3-JでCIを導入済み（[CI運用ガイド](../docs/development/ci.md)）。

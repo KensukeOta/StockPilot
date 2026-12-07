@@ -7,11 +7,11 @@ Phase 3-Fの開発基盤。DB接続・Alembic・Redis基盤を追加。業務API
 リポジトリルートから `cd backend` を実行します。
 
 ```bash
-uv lock --python 3.12.11
-uv sync --locked --python 3.12.11
+uv lock --python 3.12.16
+uv sync --locked --python 3.12.16
 ```
 
-初回のみロックを生成し、以降は `uv sync --locked --python 3.12.11` を使用します。
+初回のみロックを生成し、以降は `uv sync --locked --python 3.12.16` を使用します。
 設定が必要な場合は `.env.example` を `.env` にコピーします。既存の `.env` は上書きしないでください。OS環境変数が優先されます。ルートの `.env` は自動読込しません。
 
 ## 起動
@@ -38,7 +38,7 @@ uv run --locked mypy
 uv run --locked pytest --cov=app --cov-report=term-missing
 ```
 
-カバレッジの強制閾値、依存関係監査、CIは後続工程で整備します。
+Phase 3-JでCIと依存関係監査を実施しました。カバレッジの強制閾値は未設定です。CIの詳細は[CI運用ガイド](../docs/development/ci.md)を参照してください。
 
 
 DB構築・操作手順は [database-development.md](../docs/development/database-development.md) を参照。
