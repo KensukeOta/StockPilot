@@ -89,12 +89,25 @@ services:
       APP_RUNTIME: compose
       BACKEND_ORIGIN: http://api:8000
       WATCHPACK_POLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
     ports:
       - 127.0.0.1:3000:3000
     volumes:
       - ./frontend/src:/app/src:ro
     depends_on:
       api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/v1/health/live', { signal: AbortSignal.timeout(5000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
 
   worker:
     build: ./ml

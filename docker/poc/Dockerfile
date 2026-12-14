@@ -6,7 +6,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 WORKDIR /app
 
-RUN npm install --global pnpm@10.34.9 \
+RUN npm install --global pnpm@10.34.10 \
     && npm cache clean --force
 
 COPY --from=frontend package.json pnpm-lock.yaml ./

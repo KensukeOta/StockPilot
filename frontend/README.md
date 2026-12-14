@@ -1,6 +1,6 @@
 # StockPilot Frontend
 
-Phase 3-D の開発専用基盤。Node.js 24.23.0 / pnpm 10.34.9 を使用する。
+Phase 3-D の開発専用基盤。Node.js 24.23.0 / pnpm 10.34.10 を使用する。
 
 ## セットアップ
 
@@ -33,3 +33,5 @@ pnpm start
 - 本番ビルドはローカル確認用であり公開可能性を保証しない。
 - Playwright は Phase 3-I で導入済み。Recharts は必要となる後続工程で導入する。
 - カバレッジ強制閾値は未設定。Phase 3-JでCIを導入済み（[CI運用ガイド](../docs/development/ci.md)）。
+
+Phase 3-Kではpnpm 10.34.10でfrozen install、lint、format、typecheck、39テスト、依存監査を確認した。ホスト全体のpnpmは変更せず、必要に応じて `npm exec --yes --package=pnpm@10.34.10 -- pnpm <command>` を使用する。Dockerイメージの再監査は #58 で管理する。

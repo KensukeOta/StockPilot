@@ -1,12 +1,12 @@
 # テスト実施ガイド
 
-- 版: v1.1（レビュー対象）
-- 更新日: 2026-12-07
+- 版: v1.2（レビュー対象）
+- 更新日: 2026-12-14
 - 対象: Phase 3-I以降の開発者向け基盤テスト
 
 ## 1. 目的と前提
 
-要件NFR-038〜043を支えるテスト・静的解析の共通手順を定める。現時点では業務機能の受入ではない。Python 3.12.16、uv 0.13.13、Node 24.23.0、pnpm 10.34.9、GNU Make 3.81以上を想定（3.81で検証）、bash 3.2、Docker Compose 2.35.1で検証した。MLのmacOS実行にはlibompが必要。環境詳細は[開発環境定義書](development-environment.md)を参照。
+要件NFR-038〜043を支えるテスト・静的解析の共通手順を定める。現時点では業務機能の受入ではない。Python 3.12.16、uv 0.13.13、Node 24.23.0、pnpm 10.34.9（Phase 3-J検証時。現行10.34.10）、GNU Make 3.81以上を想定（3.81で検証）、bash 3.2、Docker Compose 2.35.1で検証した。MLのmacOS実行にはlibompが必要。環境詳細は[開発環境定義書](development-environment.md)を参照。
 
 ## 2. 初回準備
 
@@ -102,3 +102,5 @@ git status --short
 ## 8. 後続工程
 
 CIはPhase 3-Jで導入済み。詳細は[CI運用ガイド](ci.md)と[CI基盤検証報告書](../testing/ci-foundation-report.md)を参照。fresh cloneは3-K。業務API・画面・予測のテストは各実装工程で追加し、Phase 8で総合受入を行う。公開構成のセキュリティ・性能・復旧は別途検証する。
+
+Phase 3-Kではpnpm 10.34.10でFrontendのfrozen install、lint、format、typecheck、39テスト（設定対象coverage全指標100%）、依存監査を確認した。全体回帰は最終PRのCIで確認する。詳細は[最終検証報告書](../testing/development-environment-finalization-report.md)を参照する。

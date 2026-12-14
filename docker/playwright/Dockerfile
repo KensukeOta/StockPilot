@@ -7,7 +7,7 @@ COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 
 RUN test "$(node --version)" = "v24.23.0" \
-    && npm install --global pnpm@10.34.9 \
+    && npm install --global pnpm@10.34.10 \
     && npm cache clean --force
 
 COPY package.json pnpm-lock.yaml ./
