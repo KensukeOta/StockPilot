@@ -1,8 +1,8 @@
 # Docker Compose 開発環境
 
-- 対象: Phase 3-H / 3-I / 3-J（ローカル開発・テスト・CI基盤）
+- 対象: Phase 3-H / 3-I / 3-J / 3-K（ローカル開発・テスト・CI基盤）
 - 初回検証日: 2026-12-04
-- 更新日: 2026-12-07
+- 更新日: 2026-12-14
 - 状態: 基盤実装・動作検証済み。公開環境・業務機能の受入完了ではない。
 
 ## 1. 構成
@@ -18,13 +18,13 @@
 | poc      | Next.js/FastAPI同居、追加Composeファイル | 127.0.0.1:3001           |
 
 通常構成は4サービス。既存の単体DB・Redis開発/テスト環境とは独立する。
-Python 3.12.16、Node 24.23.0、uv 0.13.13、pnpm 10.34.9。
+Python 3.12.16、Node 24.23.0、uv 0.13.13、pnpm 10.34.10。
 ベースイメージはDockerfile/compose.yamlでdigest固定、依存は各lockfileで管理する。
 MLのaptパッケージは個別バージョン未固定であり、完全なビット単位再現性は保証しない。
 
 ## 2. 前提と初回起動
 
-Docker Desktop/Compose v2、bash、opensslを用意する。検証環境はIntel Mac、macOS 12.7.6、Docker Engine 28.1.1、Compose 2.35.1。Apple Siliconは未検証。Phase 3-JでLinux CIの専用テスト構成を検証済み。開発用Compose・ML・PoCの更新後の再検証は別途必要。
+Docker Desktop/Compose v2、bash、opensslを用意する。検証環境はIntel Mac、macOS 12.7.6、Docker Engine 28.1.1、Compose 2.35.1。Apple Siliconは未検証。Phase 3-JでLinux CIの専用テスト構成を検証済み。Phase 3-Kで既存環境の開発用Compose・ML・PoCを再検証した（pnpm更新前）。更新後のイメージ再監査は #58 で管理する。
 ルートで実行する。既存の `.env.compose` がある場合は生成を省略する。
 
 ```bash
@@ -50,7 +50,7 @@ curl -f http://127.0.0.1:8000/api/v1/health/ready
 curl -f http://localhost:3000/api/v1/health/live
 ```
 
-Webはhttp://localhost:3000。開発用Webには独立したhealthcheckがないため、HTTPで確認する。
+Webはhttp://localhost:3000。開発用Webは `/api/v1/health/live` をNode fetchで検査する。要求タイムアウト5秒、interval 10秒、timeout 8秒、retries 12、start_period 30秒。`up --wait` でhealthyを待機する。`NEXT_TELEMETRY_DISABLED=1` を指定する。livenessは業務機能やBackend readinessの保証ではない。
 APIのliveはプロセス、readyはDBリビジョン・Redis・HMAC設定を確認する。
 APIとWebのソースは読み取り専用bind mountで反映する。依存・設定・マイグレーション変更時は対象イメージを再ビルドし、必要に応じてmigrateを実行する。
 
@@ -101,7 +101,7 @@ docker compose --env-file .env.compose exec -T db \
 docker compose --env-file .env.compose up -d --wait
 ```
 
-再作成後も認証ルール、Alembic revision、HTTP疎通を確認する。Phase 3-Iでテスト専用新規ボリュームのSCRAM初期化を確認済み。開発用のfresh clone検証はPhase 3-Kに残す。
+再作成後も認証ルール、Alembic revision、HTTP疎通を確認する。Phase 3-Iでテスト専用新規ボリュームのSCRAM初期化を確認済み。Phase 3-Kでは既存ボリュームを保持して検証した。開発用fresh clone・新規ボリューム初期化の再検証は未実施。
 
 ## 5. MLスモーク
 
@@ -209,4 +209,6 @@ DB/Redisのhealthy確認、migration、API/Webのhealthy確認、APIコンテナ
 
 開発用Webのdev/HMRと異なり、テスト用Webはproduction build/startを採用する。これは公開環境の受入ではない。詳細な操作と検証結果は[テスト実施ガイド](testing.md)、[テスト基盤検証報告書](../testing/testing-foundation-report.md)を参照。
 
-Supervisorはプロセスグループ単位で停止し、TERM待機15秒、KILL待機3秒を設定する。強制停止・異常終了はexit 1。Phase 3-Iでは独立した自動テストを追加したが、更新後の公開構成PoCイメージ全体の再検証は後続工程に残す。
+Supervisorはプロセスグループ単位で停止し、TERM待機15秒、KILL待機3秒を設定する。強制停止・異常終了はexit 1。Phase 3-Iでは独立した自動テストを追加したが、Phase 3-KでPoCの起動・内部HTTP疎通・正常停止を再確認した（pnpm更新前）。公開環境の受入と更新後の再監査は未実施。
+
+Phase 3-Kでは開発・テストの同時稼働、別ネットワーク・別DBボリューム・別公開ポート、停止後のボリューム保持を確認した。詳細は[最終検証報告書](../testing/development-environment-finalization-report.md)を参照する。

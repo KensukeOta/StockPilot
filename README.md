@@ -237,7 +237,7 @@ StockPilot/
 | Python     | 3.12.16           |
 | Node.js    | 24.23.0           |
 | uv         | 0.13.13           |
-| pnpm       | 10.34.9           |
+| pnpm       | 10.34.10           |
 | PostgreSQL | 17系（検証: 17.12）  |
 | Redis      | 7.4系（検証: 7.4.12） |
 
@@ -404,3 +404,5 @@ MIT License
 
 実際の企業への導入実績や業務改善実績を
 示すものではありません。
+
+Phase 3-Kの開発環境検証・残存リスクは[開発環境最終検証報告書](docs/testing/development-environment-finalization-report.md)を参照してください。業務機能・公開環境の受入ではありません。
