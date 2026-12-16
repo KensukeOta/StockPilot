@@ -2,9 +2,9 @@ from time import perf_counter
 from uuid import uuid4
 
 from starlette.datastructures import MutableHeaders
-from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.api.errors import problem_response
 from app.core.logging import log_request
 
 
@@ -38,19 +38,7 @@ class RequestMiddleware:
         except Exception:
             if response_started:
                 raise
-            response = JSONResponse(
-                status_code=500,
-                media_type="application/problem+json",
-                content={
-                    "type": "about:blank",
-                    "title": "Internal Server Error",
-                    "status": 500,
-                    "detail": "内部エラーが発生しました。",
-                    "code": "INTERNAL_ERROR",
-                    "request_id": request_id,
-                    "errors": [],
-                },
-            )
+            response = problem_response(request_id, "INTERNAL_ERROR")
             await response(scope, receive, send_response)
         finally:
             log_request(request_id, status, (perf_counter() - started) * 1000)

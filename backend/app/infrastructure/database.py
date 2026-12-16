@@ -71,6 +71,16 @@ def transaction(engine: Engine) -> Iterator[Session]:
 
 
 @contextmanager
+def read_transaction(engine: Engine) -> Iterator[Session]:
+    """Use one read-only snapshot for related queries, including list/count."""
+    with engine.connect().execution_options(
+        isolation_level="REPEATABLE READ", postgresql_readonly=True
+    ) as connection:
+        with Session(connection) as session, session.begin():
+            yield session
+
+
+@contextmanager
 def operation_lock(engine: Engine, key: int) -> Iterator[bool]:
     # The caller must use a dedicated NullPool engine, not the runtime pool.
     if not isinstance(engine.pool, NullPool):

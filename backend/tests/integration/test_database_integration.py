@@ -3,6 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import Settings
 from app.infrastructure.database import (
@@ -10,6 +11,7 @@ from app.infrastructure.database import (
     database_ready,
     database_url,
     operation_lock,
+    read_transaction,
     transaction,
 )
 
@@ -108,3 +110,25 @@ def test_session_lock_lifetime(db: Engine) -> None:
             ).scalar_one()
     finally:
         dedicated.dispose()
+
+
+def test_read_transaction(db: Engine) -> None:
+    with read_transaction(db) as session:
+        assert session.execute(text("SHOW transaction_isolation")).scalar_one() == (
+            "repeatable read"
+        )
+        assert session.execute(text("SHOW transaction_read_only")).scalar_one() == "on"
+        assert session.execute(text("SELECT 1")).scalar_one() == 1
+    with transaction(db) as session:
+        assert session.execute(text("SHOW transaction_read_only")).scalar_one() == "off"
+        assert session.execute(text("SHOW transaction_isolation")).scalar_one() == (
+            "read committed"
+        )
+
+
+def test_read_transaction_rejects_write(db: Engine) -> None:
+    with pytest.raises(DBAPIError) as error, read_transaction(db) as session:
+        session.execute(text("CREATE TABLE sp_readonly_probe (n int)"))
+    assert getattr(error.value.orig, "sqlstate", None) == "25006"
+    with transaction(db) as session:
+        assert session.execute(text("SHOW transaction_read_only")).scalar_one() == "off"

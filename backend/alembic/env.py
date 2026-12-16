@@ -1,9 +1,9 @@
 from sqlalchemy import text
-from sqlmodel import SQLModel
 
 from alembic import context
 from app.core.config import Settings
 from app.infrastructure.database import build_engine, database_url
+from app.infrastructure.models import metadata
 
 url = database_url(Settings(), migration=True)
 if url is None:
@@ -16,7 +16,7 @@ try:
         connection.execute(text("SELECT pg_advisory_lock(731003001)"))
         connection.commit()
         try:
-            context.configure(connection=connection, target_metadata=SQLModel.metadata)
+            context.configure(connection=connection, target_metadata=metadata)
             with context.begin_transaction():
                 context.run_migrations()
             with connection.begin():
