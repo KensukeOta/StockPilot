@@ -1,9 +1,11 @@
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.core.config import Settings
 from app.infrastructure.database import (
@@ -14,6 +16,7 @@ from app.infrastructure.database import (
     read_transaction,
     transaction,
 )
+from app.modules.auth.models import Account, AuthSession
 
 
 @pytest.fixture
@@ -132,3 +135,171 @@ def test_read_transaction_rejects_write(db: Engine) -> None:
     assert getattr(error.value.orig, "sqlstate", None) == "25006"
     with transaction(db) as session:
         assert session.execute(text("SHOW transaction_read_only")).scalar_one() == "off"
+
+
+def test_auth_schema_and_permissions(db: Engine) -> None:
+    with db.connect() as connection:
+        for table in ("accounts", "sessions"):
+            row = connection.execute(
+                text(
+                    "SELECT is_identity, identity_generation "
+                    "FROM information_schema.columns "
+                    "WHERE table_schema = 'public' "
+                    "AND table_name = :table AND column_name = 'id'"
+                ),
+                {"table": table},
+            ).one()
+            assert tuple(row) == ("YES", "ALWAYS")
+
+        assert not connection.execute(
+            text("SELECT has_table_privilege(current_user, 'accounts', 'DELETE')")
+        ).scalar_one()
+        for table in ("accounts", "sessions"):
+            for privilege in ("SELECT", "INSERT", "UPDATE"):
+                assert connection.execute(
+                    text(
+                        "SELECT has_table_privilege(current_user, :table, :privilege)"
+                    ),
+                    {"table": table, "privilege": privilege},
+                ).scalar_one()
+        assert connection.execute(
+            text("SELECT has_table_privilege(current_user, 'sessions', 'DELETE')")
+        ).scalar_one()
+
+
+def test_auth_model_round_trip(db: Engine) -> None:
+    class RollbackProbe(Exception):
+        pass
+
+    email = f"probe-{uuid4().hex}@example.invalid"
+    start = datetime.now(UTC)
+    with pytest.raises(RollbackProbe), transaction(db) as session:
+        account = Account(email=email, password_hash="synthetic-hash-placeholder")
+        session.add(account)
+        session.flush()
+        session.refresh(account)
+        assert account.id is not None
+        assert account.version == 1
+        assert account.is_active
+        assert account.created_at is not None
+        assert account.created_at.tzinfo is not None
+        assert account.updated_at == account.created_at
+        assert account.credentials_changed_at == account.created_at
+
+        auth_session = AuthSession(
+            account_id=account.id,
+            token_digest=uuid4().bytes + uuid4().bytes,
+            created_at=start,
+            last_activity_at=start,
+            absolute_expires_at=start + timedelta(hours=12),
+        )
+        session.add(auth_session)
+        session.flush()
+        session.refresh(auth_session)
+        assert auth_session.id is not None
+        assert auth_session.revoked_at is None
+        assert len(auth_session.token_digest) == 32
+        assert account.password_hash not in repr(account)
+        assert "token_digest=" not in repr(auth_session)
+        raise RollbackProbe
+
+    with db.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM accounts WHERE email = :email"),
+                {"email": email},
+            ).scalar_one()
+            == 0
+        )
+
+
+def test_auth_database_constraints(db: Engine) -> None:
+    email = f"probe-{uuid4().hex}@example.invalid"
+    with db.connect() as connection, connection.begin() as outer:
+        try:
+            account_id = connection.execute(
+                text(
+                    "INSERT INTO accounts (email, password_hash) "
+                    "VALUES (:email, 'synthetic-hash-placeholder') RETURNING id"
+                ),
+                {"email": email},
+            ).scalar_one()
+            digest = uuid4().bytes + uuid4().bytes
+            session_id = connection.execute(
+                text(
+                    "INSERT INTO sessions (account_id, token_digest, created_at, "
+                    "last_activity_at, absolute_expires_at) "
+                    "VALUES (:account_id, :digest, now(), now(), "
+                    "now() + INTERVAL '12 hours') RETURNING id"
+                ),
+                {"account_id": account_id, "digest": digest},
+            ).scalar_one()
+            cases = [
+                (
+                    "UPDATE accounts SET email = '' WHERE id = :account_id",
+                    "ck_accounts_email_nonempty",
+                ),
+                (
+                    "UPDATE accounts SET password_hash = '' WHERE id = :account_id",
+                    "ck_accounts_password_hash_nonempty",
+                ),
+                (
+                    "UPDATE accounts SET version = 0 WHERE id = :account_id",
+                    "ck_accounts_version",
+                ),
+                (
+                    "INSERT INTO accounts (email, password_hash) "
+                    "VALUES (:email, 'synthetic-hash-placeholder')",
+                    "uq_accounts_email",
+                ),
+                (
+                    "UPDATE sessions SET account_id = -1 WHERE id = :session_id",
+                    "fk_sessions_account_id",
+                ),
+                (
+                    "UPDATE sessions SET token_digest = "
+                    "decode('00', 'hex') WHERE id = :session_id",
+                    "ck_sessions_digest_length",
+                ),
+                (
+                    "UPDATE sessions SET absolute_expires_at = "
+                    "created_at + INTERVAL '13 hours' WHERE id = :session_id",
+                    "ck_sessions_absolute_expiry",
+                ),
+                (
+                    "UPDATE sessions SET last_activity_at = "
+                    "absolute_expires_at WHERE id = :session_id",
+                    "ck_sessions_activity",
+                ),
+                (
+                    "UPDATE sessions SET revoked_at = "
+                    "created_at - INTERVAL '1 second' WHERE id = :session_id",
+                    "ck_sessions_revoked_at",
+                ),
+                (
+                    "INSERT INTO sessions (account_id, token_digest, created_at, "
+                    "last_activity_at, absolute_expires_at) "
+                    "VALUES (:account_id, :digest, now(), now(), "
+                    "now() + INTERVAL '12 hours')",
+                    "uq_sessions_token_digest",
+                ),
+            ]
+            for statement, constraint in cases:
+                with pytest.raises(IntegrityError) as error, connection.begin_nested():
+                    connection.execute(
+                        text(statement),
+                        {
+                            "account_id": account_id,
+                            "session_id": session_id,
+                            "email": email,
+                            "digest": digest,
+                        },
+                    )
+                assert (
+                    getattr(
+                        getattr(error.value.orig, "diag", None), "constraint_name", None
+                    )
+                    == constraint
+                )
+        finally:
+            outer.rollback()
