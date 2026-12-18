@@ -27,3 +27,16 @@ Phase 4-C / v0.1.0（実装途中）。契約の正本は
 Argon2id、トークンの発行・検証とCookie、CSRF、レート制限、セッションの
 失効・整理、API-001〜003、ログ・エラー契約および並行実行検証は後続差分で実装する。
 認証に依存する業務APIはまだ公開しない。公開環境を有効化しない。
+
+## Account administration (Phase 4-C-3)
+
+Run `python -m app.modules.auth.cli create --weak-list /path/to/list.txt`
+from the backend environment with the application DB role configured.
+Actions are `create`, `password`, `disable`, and `enable`. The first two
+require a nonempty UTF-8 local weak-password list (one password per line).
+The operator must provide an approved list with documented provenance and
+license; selection remains SEC-TBD-001. Do not use a test fixture in operation.
+Email and passwords are prompted interactively; passwords are not arguments.
+Restrict execution and list access through OS/deployment permissions.
+Changes lock the account and revoke existing sessions atomically. Re-enabling
+never restores sessions. Public deployment and login remain out of scope here.

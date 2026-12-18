@@ -303,3 +303,42 @@ def test_auth_database_constraints(db: Engine) -> None:
                 )
         finally:
             outer.rollback()
+
+
+def test_account_operations(db: Engine) -> None:
+    from app.modules.auth.accounts import change_account, create_account
+    from app.modules.auth.passwords import verify_password
+
+    email = f"{uuid4().hex}@example.com"
+    weak = {"passwordpassword"}
+    account_id = create_account(db, email, "a long test passphrase", weak)
+    with pytest.raises(ValueError):
+        create_account(db, email.upper(), "a long test passphrase", weak)
+    now = datetime.now(UTC)
+    with transaction(db) as session:
+        session.add(
+            AuthSession(
+                account_id=account_id,
+                token_digest=uuid4().bytes + uuid4().bytes,
+                created_at=now,
+                last_activity_at=now,
+                absolute_expires_at=now + timedelta(hours=12),
+            )
+        )
+    change_account(db, email, "password", password="another test passphrase", weak=weak)
+    change_account(db, email, "disable")
+    change_account(db, email, "enable")
+    with transaction(db) as session:
+        account = session.get(Account, account_id)
+        assert account is not None and account.is_active and account.version == 4
+        assert verify_password(account.password_hash, "another test passphrase")
+        assert (
+            session.execute(
+                text(
+                    "SELECT count(*) FROM sessions "
+                    "WHERE account_id = :id AND revoked_at IS NULL"
+                ),
+                {"id": account_id},
+            ).scalar_one()
+            == 0
+        )
