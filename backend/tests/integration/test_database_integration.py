@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -7,6 +8,7 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from app.api.errors import ApiError
 from app.core.config import Settings
 from app.infrastructure.database import (
     build_engine,
@@ -16,7 +18,10 @@ from app.infrastructure.database import (
     read_transaction,
     transaction,
 )
+from app.modules.auth import sessions as auth_sessions
+from app.modules.auth.accounts import change_account, create_account
 from app.modules.auth.models import Account, AuthSession
+from app.modules.auth.passwords import HASHER, verify_password
 
 
 @pytest.fixture
@@ -306,9 +311,6 @@ def test_auth_database_constraints(db: Engine) -> None:
 
 
 def test_account_operations(db: Engine) -> None:
-    from app.modules.auth.accounts import change_account, create_account
-    from app.modules.auth.passwords import verify_password
-
     email = f"{uuid4().hex}@example.com"
     weak = {"passwordpassword"}
     account_id = create_account(db, email, "a long test passphrase", weak)
@@ -342,3 +344,196 @@ def test_account_operations(db: Engine) -> None:
             ).scalar_one()
             == 0
         )
+
+
+@contextmanager
+def _auth_probe(db: Engine) -> Iterator[tuple[int, str, str]]:
+    email = f"{uuid4().hex}@example.invalid"
+    password = "synthetic long passphrase"
+    account_id = create_account(db, email, password, {"passwordpassword"})
+    try:
+        yield account_id, email, password
+    finally:
+        # No application-role account deletion. Leave only disabled synthetic accounts.
+        change_account(db, email, "disable")
+        with transaction(db) as session:
+            session.execute(
+                text("DELETE FROM sessions WHERE account_id = :id"), {"id": account_id}
+            )
+
+
+def test_auth_login_rotation_logout(db: Engine) -> None:
+    with _auth_probe(db) as a, _auth_probe(db) as b:
+        first = auth_sessions.login(db, a[1], a[2], None)
+        first_digest = auth_sessions.token_digest(first.token)
+        assert first_digest is not None
+        assert auth_sessions.authenticate(db, first_digest) == first.identity
+        second = auth_sessions.login(db, b[1], b[2], first_digest)
+        second_digest = auth_sessions.token_digest(second.token)
+        assert second_digest is not None and second_digest != first_digest
+        assert second.identity.account_id == b[0]
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.authenticate(db, first_digest)
+        auth_sessions.logout(db, second_digest)
+        auth_sessions.logout(db, second_digest)
+        auth_sessions.logout(db, None)
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.authenticate(db, second_digest)
+
+
+def test_auth_invalid_credentials(db: Engine) -> None:
+    with _auth_probe(db) as probe:
+        for email, password in (
+            (f"{uuid4().hex}@example.invalid", probe[2]),
+            (probe[1], "incorrect"),
+        ):
+            with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+                auth_sessions.login(db, email, password, None)
+        change_account(db, probe[1], "disable")
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.login(db, probe[1], probe[2], None)
+
+
+def test_auth_idle_and_absolute_boundaries(
+    db: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start = datetime.now(UTC)
+    monkeypatch.setattr(auth_sessions, "utc_now", lambda: start)
+    with _auth_probe(db) as probe:
+        first = auth_sessions.login(db, probe[1], probe[2], None)
+        digest = auth_sessions.token_digest(first.token)
+        assert digest is not None
+        monkeypatch.setattr(
+            auth_sessions, "utc_now", lambda: start + timedelta(minutes=29)
+        )
+        assert auth_sessions.authenticate(db, digest) == first.identity
+        monkeypatch.setattr(
+            auth_sessions, "utc_now", lambda: start + auth_sessions.IDLE_AGE
+        )
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.authenticate(db, digest, extend_idle=True)
+
+        monkeypatch.setattr(auth_sessions, "utc_now", lambda: start)
+        second = auth_sessions.login(db, probe[1], probe[2], None)
+        digest2 = auth_sessions.token_digest(second.token)
+        assert digest2 is not None
+        monkeypatch.setattr(
+            auth_sessions, "utc_now", lambda: start + timedelta(minutes=29)
+        )
+        auth_sessions.authenticate(db, digest2, extend_idle=True)
+        monkeypatch.setattr(
+            auth_sessions, "utc_now", lambda: start + timedelta(minutes=58)
+        )
+        assert auth_sessions.authenticate(db, digest2) == second.identity
+        with transaction(db) as session:
+            row = session.get(AuthSession, second.identity.session_id)
+            assert row is not None
+            row.last_activity_at = start + timedelta(hours=11, minutes=59)
+        monkeypatch.setattr(
+            auth_sessions, "utc_now", lambda: start + auth_sessions.ABSOLUTE_AGE
+        )
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.authenticate(db, digest2, extend_idle=True)
+
+
+def test_auth_credential_change_after_hash(
+    db: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _auth_probe(db) as probe:
+        original = verify_password
+
+        def verify_and_disable(encoded: str, password: str) -> bool:
+            verified = original(encoded, password)
+            change_account(db, probe[1], "disable")
+            return verified
+
+        monkeypatch.setattr(auth_sessions, "verify_password", verify_and_disable)
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            auth_sessions.login(db, probe[1], probe[2], None)
+        with transaction(db) as session:
+            count = session.execute(
+                text("SELECT count(*) FROM sessions WHERE account_id = :id"),
+                {"id": probe[0]},
+            ).scalar_one()
+            assert count == 0
+
+
+def test_auth_hash_slots(db: Engine) -> None:
+    # Nested attempts use independent physical connections, not one RLock.
+    with auth_sessions.hash_slot(db), auth_sessions.hash_slot(db):
+        with pytest.raises(ApiError, match="RATE_LIMITED"), auth_sessions.hash_slot(db):
+            pytest.fail("Third hash slot unexpectedly admitted")
+    with auth_sessions.hash_slot(db):
+        pass
+
+
+def test_auth_parameter_rehash(db: Engine) -> None:
+    from argon2 import PasswordHasher
+
+    with _auth_probe(db) as probe:
+        legacy = PasswordHasher(
+            time_cost=1, memory_cost=19456, parallelism=1, hash_len=32, salt_len=16
+        ).hash(probe[2])
+        with transaction(db) as session:
+            account = session.get(Account, probe[0])
+            assert account is not None
+            account.password_hash = legacy
+            changed = account.credentials_changed_at
+            version = account.version
+        auth_sessions.login(db, probe[1], probe[2], None)
+        with transaction(db) as session:
+            account = session.get(Account, probe[0])
+            assert account is not None
+            assert account.password_hash != legacy
+            assert account.credentials_changed_at == changed
+            assert account.version == version
+            assert not HASHER.check_needs_rehash(account.password_hash)
+
+
+def test_auth_cleanup_batch(db: Engine) -> None:
+    from app.modules.auth.maintenance import cleanup_batch
+
+    with _auth_probe(db) as probe:
+        now = datetime.now(UTC)
+        ids: list[int] = []
+        with transaction(db) as session:
+            for age in (timedelta(days=31), timedelta(days=28), timedelta(0)):
+                created = now - age
+                row = AuthSession(
+                    account_id=probe[0],
+                    token_digest=uuid4().bytes + uuid4().bytes,
+                    created_at=created,
+                    last_activity_at=created,
+                    absolute_expires_at=created + timedelta(hours=12),
+                )
+                session.add(row)
+                session.flush()
+                assert row.id is not None
+                ids.append(row.id)
+        assert cleanup_batch(db, limit=1000) >= 1
+        with transaction(db) as session:
+            assert session.get(AuthSession, ids[0]) is None
+            assert session.get(AuthSession, ids[1]) is not None
+            assert session.get(AuthSession, ids[2]) is not None
+
+
+def test_auth_api_real_services(db: Engine) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    if os.getenv("STOCKPILOT_REDIS_TEST") != "1":
+        pytest.skip("Explicit Redis test opt-in required")
+    settings = Settings(_env_file=None, app_env="test")
+    headers = {"Origin": settings.app_origin, "X-StockPilot-CSRF": "1"}
+    with _auth_probe(db) as probe, TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/v1/auth/login",
+            headers=headers,
+            json={"email": probe[1], "password": probe[2]},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"id": str(probe[0]), "email": probe[1]}
+        assert client.get("/api/v1/auth/session").json() == response.json()
+        assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+        assert client.get("/api/v1/auth/session").status_code == 401
