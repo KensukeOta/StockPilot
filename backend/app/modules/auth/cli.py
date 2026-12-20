@@ -4,10 +4,13 @@ import argparse
 import getpass
 import warnings
 from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
+from app.core.logging import configure_logging, log_security
 from app.infrastructure.database import build_engine, database_ready, database_url
 from app.modules.auth.accounts import change_account, create_account
 from app.modules.auth.passwords import load_weak_passwords, normalize_email
@@ -18,6 +21,10 @@ def main() -> int:
     parser.add_argument("action", choices=("create", "password", "disable", "enable"))
     parser.add_argument("--weak-list", type=Path)
     args = parser.parse_args()
+    configure_logging()
+    started = perf_counter()
+    request_id = str(uuid4())
+    event = f"account_{args.action}"
     try:
         email = normalize_email(input("Account email: "))
         password = None
@@ -58,8 +65,16 @@ def main() -> int:
         SQLAlchemyError,
         getpass.GetPassWarning,
     ):
+        log_security(event, request_id, "error", (perf_counter() - started) * 1000)
         print("Account operation failed; check configuration and input.")
         return 1
+    log_security(
+        event,
+        request_id,
+        "success",
+        (perf_counter() - started) * 1000,
+        account_id=account_id,
+    )
     print(f"Account operation succeeded: account_id={account_id}")
     return 0
 

@@ -21,7 +21,7 @@ backendディレクトリで開発サーバーを起動する。
   source .env.db.dev
   source .env.redis.dev
   set +a
-  uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+  uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 )
 ```
 

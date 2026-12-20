@@ -23,6 +23,7 @@ class CSRFMiddleware:
             if headers.getlist("origin") != [settings.app_origin] or headers.getlist(
                 "x-stockpilot-csrf"
             ) != ["1"]:
+                scope["state"]["csrf_rejected"] = True
                 response = problem_response(
                     scope["state"]["request_id"], "CSRF_REJECTED"
                 )

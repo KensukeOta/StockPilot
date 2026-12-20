@@ -135,6 +135,7 @@ def login_route(
         httponly=True,
         samesite="lax",
     )
+    request.state.auth_account_id = result.identity.account_id
     return _public(result.identity)
 
 
@@ -156,4 +157,6 @@ def logout_route(request: Request) -> Response:
 
 @router.get("/session", response_model=AccountResponse)
 def session_route(request: Request) -> AccountResponse:
-    return _public(current_identity(request))
+    identity = current_identity(request)
+    request.state.auth_account_id = identity.account_id
+    return _public(identity)

@@ -20,7 +20,7 @@ backendで `uv lock --python 3.12.16`、`uv sync --locked --python 3.12.16` を�
 ## 起動
 
 ```bash
-( set -a; source .env.db.dev; set +a; uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log )
+( set -a; source .env.db.dev; set +a; uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers )
 ```
 
 liveは200、readyはRedis未実装のため503。DB部分はdatabase_readyで別途確認する。停止・再起動は `docker stop stockpilot-db-dev`、`docker start stockpilot-db-dev`。テスト用も同様。ボリューム削除禁止。

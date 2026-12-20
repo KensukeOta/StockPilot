@@ -5,7 +5,13 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.errors import problem_response
-from app.core.logging import log_request
+from app.core.logging import log_request, log_security
+
+AUTH_EVENTS = {
+    ("POST", "/api/v1/auth/login"): "auth_login",
+    ("POST", "/api/v1/auth/logout"): "auth_logout",
+    ("GET", "/api/v1/auth/session"): "auth_session",
+}
 
 
 class RequestMiddleware:
@@ -41,4 +47,19 @@ class RequestMiddleware:
             response = problem_response(request_id, "INTERNAL_ERROR")
             await response(scope, receive, send_response)
         finally:
-            log_request(request_id, status, (perf_counter() - started) * 1000)
+            duration = (perf_counter() - started) * 1000
+            log_request(request_id, status, duration)
+            event = AUTH_EVENTS.get((scope["method"], scope["path"].rstrip("/")))
+            if status == 403 and scope["state"].get("csrf_rejected") is True:
+                event = "csrf_rejected"
+            elif status == 429:
+                event = "rate_limited"
+            if event is not None:
+                log_security(
+                    event,
+                    request_id,
+                    "success" if 200 <= status < 300 else "error",
+                    duration,
+                    status=status,
+                    account_id=scope["state"].get("auth_account_id"),
+                )
