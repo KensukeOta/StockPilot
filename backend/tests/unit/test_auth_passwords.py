@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import pytest
 
+from app.modules.auth import passwords
 from app.modules.auth.passwords import (
     DUMMY_HASH,
     hash_password,
+    load_weak_passwords,
     normalize_email,
     validate_login_password,
     validate_new_password,
@@ -37,3 +41,19 @@ def test_hash() -> None:
     assert not verify_password(encoded, password.strip())
     assert not verify_password(DUMMY_HASH, password)
     assert not verify_password("invalid", password)
+
+
+def test_weak_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "fixture.txt"
+    path.write_text("  \nWeak Fixture\n  exact spaces  \n", encoding="utf-8")
+    assert load_weak_passwords(path) == {"weak fixture", "  exact spaces  "}
+    path.write_text(" \n\t\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        load_weak_passwords(path)
+    path.write_bytes(b"\xff")
+    with pytest.raises(ValueError):
+        load_weak_passwords(path)
+    monkeypatch.setattr(passwords, "MAX_WEAK_LIST_BYTES", 4)
+    path.write_bytes(b"abcde")
+    with pytest.raises(ValueError, match="size"):
+        load_weak_passwords(path)

@@ -157,3 +157,26 @@ test.each([
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstream()));
   expect((await login(request("login"))).status).toBe(503);
 });
+
+test.each([
+  { cookies: [] },
+  { cookies: ["unrelated=fixture"] },
+  { cookies: [COOKIE, COOKIE] },
+])("reject incomplete or unexpected login cookies %#", async ({ cookies }) => {
+  const headers = new Headers({ "X-Request-ID": ID });
+  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { id: "1", email: "fixture@example.invalid" },
+          { headers },
+        ),
+      ),
+  );
+  const response = await login(request("login"));
+  expect(response.status).toBe(503);
+  expect(response.headers.getSetCookie()).toEqual([]);
+});

@@ -7,6 +7,7 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
+from argon2.exceptions import HashingError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
@@ -63,6 +64,7 @@ def main() -> int:
         EOFError,
         KeyboardInterrupt,
         SQLAlchemyError,
+        HashingError,
         getpass.GetPassWarning,
     ):
         log_security(event, request_id, "error", (perf_counter() - started) * 1000)

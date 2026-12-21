@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from argon2.exceptions import HashingError
 
 from app.modules.auth import cleanup_cli, cli
 
@@ -113,3 +114,18 @@ def test_cleanup_command(monkeypatch: pytest.MonkeyPatch, ready: bool) -> None:
         run.assert_called_once_with(engine)
     else:
         run.assert_not_called()
+
+
+def test_hash_failure_is_sanitized(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    engine, create, _ = mock_cli(monkeypatch, "create")
+    path = tmp_path / "fixture.txt"
+    path.write_text("weak fixture\n", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["auth-cli", "create", "--weak-list", str(path)])
+    monkeypatch.setattr(getpass, "getpass", Mock(return_value="synthetic passphrase"))
+    create.side_effect = HashingError("private hash detail")
+    assert cli.main() == 1
+    engine.dispose.assert_called_once()
+    captured = capsys.readouterr()
+    assert "private hash detail" not in captured.out + captured.err

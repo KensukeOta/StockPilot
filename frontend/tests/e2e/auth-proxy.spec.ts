@@ -19,6 +19,18 @@ test("auth proxy forwards rejection, CSRF and logout contracts", async ({
   expect(rejected.status()).toBe(403);
   expect(await rejected.json()).toMatchObject({ code: "CSRF_REJECTED" });
 
+  const wrongType = await request.post("/api/v1/auth/login", {
+    headers: { ...headers, "Content-Type": "text/plain" },
+    data: "{}",
+  });
+  expect(wrongType.status()).toBe(415);
+  expect(wrongType.headers()["set-cookie"]).toBeUndefined();
+  expect(wrongType.headers()["cache-control"]).toBe("no-store");
+  expect(await wrongType.json()).toMatchObject({
+    code: "UNSUPPORTED_MEDIA_TYPE",
+    request_id: wrongType.headers()["x-request-id"],
+  });
+
   const invalid = await request.post("/api/v1/auth/login", {
     headers,
     data: {

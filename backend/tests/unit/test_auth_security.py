@@ -49,6 +49,48 @@ def test_body_boundary_and_declared_mismatch(client: TestClient) -> None:
     assert response.json()["code"] == "MALFORMED_REQUEST"
 
 
+@pytest.mark.parametrize(
+    "media_headers",
+    [
+        [],
+        [("Content-Type", "text/plain")],
+        [("Content-Type", "application/x-www-form-urlencoded")],
+        [
+            ("Content-Type", "application/json"),
+            ("Content-Type", "text/plain"),
+        ],
+    ],
+)
+def test_login_rejects_unsupported_media_type(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    media_headers: list[tuple[str, str]],
+) -> None:
+    login = Mock()
+    monkeypatch.setattr(routes, "login", login)
+    response = client.post(
+        PATH,
+        headers=[*HEADERS.items(), *media_headers],
+        content=b"{}",
+    )
+    assert response.status_code == 415
+    assert response.json()["code"] == "UNSUPPORTED_MEDIA_TYPE"
+    assert response.json()["request_id"] == response.headers["x-request-id"]
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+    login.assert_not_called()
+
+
+def test_login_accepts_json_with_charset(client: TestClient) -> None:
+    response = client.post(
+        PATH,
+        headers={**HEADERS, "Content-Type": "application/json; charset=utf-8"},
+        content=b"{}",
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+
+
 def test_auth_logs_and_untrusted_forwarding(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

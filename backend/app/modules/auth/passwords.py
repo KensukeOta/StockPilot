@@ -15,6 +15,7 @@ HASHER = PasswordHasher(
     salt_len=16,
     type=Type.ID,
 )
+MAX_WEAK_LIST_BYTES = 16 * 1024 * 1024
 EMAIL_LOCAL = re.compile(
     r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+"
     r"(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
@@ -49,10 +50,12 @@ def validate_login_password(password: str) -> None:
 
 
 def load_weak_passwords(path: Path) -> frozenset[str]:
+    with path.open("rb") as stream:
+        data = stream.read(MAX_WEAK_LIST_BYTES + 1)
+    if len(data) > MAX_WEAK_LIST_BYTES:
+        raise ValueError("Weak password list exceeds size limit")
     values = frozenset(
-        line.casefold()
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line
+        line.casefold() for line in data.decode("utf-8").splitlines() if line.strip()
     )
     if not values:
         raise ValueError("Weak password list is empty")

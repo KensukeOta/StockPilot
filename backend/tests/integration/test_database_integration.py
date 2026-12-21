@@ -537,3 +537,142 @@ def test_auth_api_real_services(db: Engine) -> None:
         assert client.get("/api/v1/auth/session").json() == response.json()
         assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
         assert client.get("/api/v1/auth/session").status_code == 401
+
+
+def test_auth_hash_slots_across_processes(db: Engine) -> None:
+    import subprocess
+    import sys
+
+    source = """
+from app.api.errors import ApiError
+from app.core.config import Settings
+from app.infrastructure.database import build_engine, database_url
+from app.modules.auth.sessions import hash_slot
+
+url = database_url(Settings(_env_file=None, app_env="test"))
+assert url is not None
+engine = build_engine(url)
+try:
+    with hash_slot(engine):
+        pass
+except ApiError as exc:
+    if exc.code == "RATE_LIMITED":
+        raise SystemExit(42) from None
+    raise
+finally:
+    engine.dispose()
+"""
+    command = [sys.executable, "-c", source]
+    with auth_sessions.hash_slot(db), auth_sessions.hash_slot(db):
+        assert subprocess.run(command, timeout=20, check=False).returncode == 42
+    assert subprocess.run(command, timeout=20, check=False).returncode == 0
+
+
+def test_auth_concurrent_credential_change(
+    db: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    hashed = Event()
+    release = Event()
+
+    def paused_verify(encoded: str, password: str) -> bool:
+        result = verify_password(encoded, password)
+        hashed.set()
+        if not release.wait(10):
+            raise RuntimeError("Race probe timeout")
+        return result
+
+    with _auth_probe(db) as probe, ThreadPoolExecutor(max_workers=1) as pool:
+        monkeypatch.setattr(auth_sessions, "verify_password", paused_verify)
+        future = pool.submit(auth_sessions.login, db, probe[1], probe[2], None)
+        try:
+            assert hashed.wait(10)
+            change_account(db, probe[1], "disable")
+        finally:
+            release.set()
+        with pytest.raises(ApiError, match="UNAUTHENTICATED"):
+            future.result(timeout=10)
+        with transaction(db) as session:
+            count = session.execute(
+                text("SELECT count(*) FROM sessions WHERE account_id = :id"),
+                {"id": probe[0]},
+            ).scalar_one()
+            assert count == 0
+
+
+def test_auth_proxy_real_services(db: Engine) -> None:
+    import http.client
+    import json
+    from http.cookies import SimpleCookie
+
+    settings = Settings(_env_file=None, app_env="test")
+    if (
+        settings.app_runtime != "compose"
+        or settings.app_origin != "http://localhost:3100"
+        or os.getenv("STOCKPILOT_REDIS_TEST") != "1"
+    ):
+        pytest.skip("Dedicated Compose test environment required")
+
+    with _auth_probe(db) as probe:
+        connection = http.client.HTTPConnection("web", 3000, timeout=15)
+        body = json.dumps({"email": probe[1], "password": probe[2]})
+        headers = {
+            "Origin": settings.app_origin,
+            "X-StockPilot-CSRF": "1",
+            "Content-Type": "application/json",
+        }
+        public = {"id": str(probe[0]), "email": probe[1]}
+        name = "stockpilot_session_dev"
+        try:
+            connection.request("POST", "/api/v1/auth/login", body, headers)
+            response = connection.getresponse()
+            assert response.status == 200
+            assert json.loads(response.read()) == public
+            first: SimpleCookie = SimpleCookie()
+            first.load(response.getheader("Set-Cookie", ""))
+            assert name in first
+            assert first[name]["httponly"]
+            assert first[name]["samesite"].lower() == "lax"
+            assert first[name]["path"] == "/"
+            assert not first[name]["domain"]
+            assert response.getheader("Cache-Control") == "no-store"
+            old = name + "=" + first[name].value
+            connection.request("GET", "/api/v1/auth/session", headers={"Cookie": old})
+            response = connection.getresponse()
+            assert response.status == 200
+            assert json.loads(response.read()) == public
+
+            connection.request(
+                "POST", "/api/v1/auth/login", body, {**headers, "Cookie": old}
+            )
+            response = connection.getresponse()
+            assert response.status == 200
+            assert json.loads(response.read()) == public
+            second: SimpleCookie = SimpleCookie()
+            second.load(response.getheader("Set-Cookie", ""))
+            assert name in second
+            assert second[name].value != first[name].value
+            current = name + "=" + second[name].value
+            connection.request("GET", "/api/v1/auth/session", headers={"Cookie": old})
+            response = connection.getresponse()
+            assert response.status == 401
+            response.read()
+            connection.request(
+                "POST", "/api/v1/auth/logout", headers={**headers, "Cookie": current}
+            )
+            response = connection.getresponse()
+            assert response.status == 204
+            assert response.read() == b""
+            removed: SimpleCookie = SimpleCookie()
+            removed.load(response.getheader("Set-Cookie", ""))
+            assert name in removed and removed[name]["max-age"] == "0"
+            connection.request(
+                "GET", "/api/v1/auth/session", headers={"Cookie": current}
+            )
+            response = connection.getresponse()
+            assert response.status == 401
+            response.read()
+        finally:
+            connection.close()

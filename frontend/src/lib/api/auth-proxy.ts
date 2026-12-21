@@ -113,8 +113,15 @@ export async function proxyAuth(
       (upstream.status === 200 && action === "login") ||
       (upstream.status === 204 && action === "logout")
     ) {
-      for (const cookie of upstream.headers.getSetCookie())
-        output.append("Set-Cookie", cookie);
+      const cookies = upstream.headers.getSetCookie();
+      if (
+        cookies.length !== 1 ||
+        !/^(?:stockpilot_session_dev|__Host-stockpilot_session)=/.test(
+          cookies[0],
+        )
+      )
+        return failure(503);
+      output.set("Set-Cookie", cookies[0]);
     }
     const retry = upstream.headers.get("retry-after");
     if (upstream.status === 429 && retry && /^\d+$/.test(retry))

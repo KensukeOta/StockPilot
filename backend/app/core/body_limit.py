@@ -59,6 +59,17 @@ class AuthBodyLimitMiddleware:
             await reject("MALFORMED_REQUEST")
             return
 
+        # API-001 accepts JSON only. Keep CSRF, size and length checks ahead
+        # of media-type validation; logout has no request body contract.
+        if scope["path"].rstrip("/") == "/api/v1/auth/login":
+            types = Headers(scope=scope).getlist("content-type")
+            if (
+                len(types) != 1
+                or types[0].split(";", 1)[0].strip().lower() != "application/json"
+            ):
+                await reject("UNSUPPORTED_MEDIA_TYPE")
+                return
+
         consumed = False
 
         async def replay() -> Message:
