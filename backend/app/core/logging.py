@@ -26,3 +26,28 @@ def log_request(request_id: str, status: int, duration_ms: float) -> None:
             }
         )
     )
+
+
+def log_security(
+    event: str,
+    request_id: str,
+    result: str,
+    duration_ms: float,
+    *,
+    status: int | None = None,
+    account_id: int | None = None,
+) -> None:
+    # Callers pass fixed event names and internal identifiers only.
+    LOGGER.info(
+        json.dumps(
+            {
+                "timestamp": datetime.now(UTC).isoformat(),
+                "event": event,
+                "request_id": request_id,
+                "result": result,
+                "status": status,
+                "duration_ms": round(duration_ms, 3),
+                "account_id": account_id,
+            }
+        )
+    )

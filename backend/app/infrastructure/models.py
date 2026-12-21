@@ -12,3 +12,7 @@ SQLModel.metadata.naming_convention = {
 }
 
 metadata: MetaData = SQLModel.metadata
+
+
+class DatabaseModel(SQLModel):
+    """Base for mapped application tables using the shared metadata."""

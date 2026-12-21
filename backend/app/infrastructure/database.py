@@ -9,7 +9,7 @@ from sqlmodel import Session
 
 from app.core.config import Settings
 
-BASE_REVISION = "0001_foundation"
+EXPECTED_SCHEMA_REVISION = "0002_auth"
 
 
 def database_url(settings: Settings, *, migration: bool = False) -> URL | None:
@@ -120,6 +120,6 @@ def database_ready(engine: Engine | None) -> bool:
                 .scalars()
                 .all()
             )
-            return revisions == [BASE_REVISION]
+            return revisions == [EXPECTED_SCHEMA_REVISION]
     except SQLAlchemyError:
         return False

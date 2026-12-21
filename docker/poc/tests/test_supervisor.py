@@ -21,6 +21,8 @@ def test_backend_command() -> None:
         "127.0.0.1",
         "--port",
         "8000",
+        "--no-proxy-headers",
+        "--no-access-log",
     ]
     assert kwargs["cwd"] == "/app/backend"
     assert kwargs["start_new_session"] is True

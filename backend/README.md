@@ -1,6 +1,6 @@
 # StockPilot Backend
 
-Phase 3-Fの開発基盤。DB接続・Alembic・Redis基盤を追加。業務API、認証は未実装です。公開運用は禁止です。
+Phase 3-Fの開発基盤。DB接続・Alembic・Redis基盤を追加。Phase 4-Cで認証APIを追加（最終検証前）。業務APIは未実装です。公開運用は禁止です。
 
 ## セットアップ
 
@@ -17,7 +17,7 @@ uv sync --locked --python 3.12.16
 ## 起動
 
 ```bash
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 ```
 
 別ターミナルで確認します。

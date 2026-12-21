@@ -13,4 +13,4 @@ RUN chown -R 10001:10001 /app
 
 USER 10001:10001
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-proxy-headers", "--no-access-log"]
