@@ -47,6 +47,7 @@ def test_auth_metadata() -> None:
     [
         ([EXPECTED_SCHEMA_REVISION], True),
         (["0001_foundation"], False),
+        (["0002_auth"], False),
         (["future_revision"], False),
         ([], False),
         ([EXPECTED_SCHEMA_REVISION, "other_head"], False),

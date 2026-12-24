@@ -17,7 +17,8 @@ Phase 4-C / v0.1.0（実装途中）。契約の正本は
   日時はTIMESTAMPTZ。更新時点とセッション期限は認証サービスで明示指定する。
 - ORMモデルはAPI出力DTOにしない。秘密値をreprから除外することだけでは
   露出防止にならない。モデルを直接ログ出力・シリアライズしない。
-- readinessの期待revisionは `0002_auth`。移行前のDBはreadyにならない。
+- Phase 4-Cでのreadinessの期待revisionは `0002_auth`。現在の期待revisionは
+  共通基盤ガイドを参照する。移行前のDBはreadyにならない。
 - downgradeは認証データを破棄する。既存の開発DB、運用データのあるDBでは
   検証目的のdowngradeを実行しない。
 

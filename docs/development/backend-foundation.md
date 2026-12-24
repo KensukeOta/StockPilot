@@ -15,7 +15,8 @@ Phase 4-B / v0.1.0。業務仕様の正本は `docs/design/` と要件定義書�
 - 0001_foundationは変更しない。新規表は新規リビジョンで導入する。
   autogenerateは補助であり、DDL、制約、権限、upgrade/downgradeをレビューする。
 - Phase 4-Cの認証DDL導入に伴い、`database_ready` の期待リビジョンを
-  `0002_auth` に更新する。旧版・新版・複数headはreadyとしない。
+  `0002_auth` に更新した。Phase 4-Dでは `0003_setup_operations` に更新する。
+  旧版・新版・複数headはreadyとしない。
 - アプリロールの権限と既存のマイグレーション用ロックを維持する。
 
 ### DDL導入順（計画）
