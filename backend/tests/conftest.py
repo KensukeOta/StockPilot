@@ -17,7 +17,10 @@ def pytest_collection_modifyitems(
             item.add_marker(pytest.mark.unit)
         elif path.as_posix() == "tests/integration/test_health.py":
             item.add_marker(pytest.mark.api)
-        elif path.as_posix() == "tests/integration/test_database_integration.py":
+        elif path.as_posix() in (
+            "tests/integration/test_database_integration.py",
+            "tests/integration/test_operations_integration.py",
+        ):
             item.add_marker(pytest.mark.integration)
             item.add_marker(pytest.mark.database)
         elif path.as_posix() == "tests/integration/test_redis_integration.py":
