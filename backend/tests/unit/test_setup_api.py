@@ -152,3 +152,13 @@ def test_failed_and_invalid_saved_result(
     response = client.get("/api/v1/operations/" + KEY)
     assert response.status_code == 500
     assert "private" not in response.text
+
+
+def test_setup_openapi_contract(client: TestClient) -> None:
+    put = client.get("/openapi.json").json()["paths"][BASE]["put"]
+    assert {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": True,
+        "schema": {"type": "string", "format": "uuid"},
+    } in put["parameters"]

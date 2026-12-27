@@ -214,8 +214,22 @@ def test_setup_http(db: Engine, setup_probe: tuple[Identity, str, str]) -> None:
         assert client.get(url).status_code == 404
         assert client.put(BASE, json=payload, headers=headers).status_code == 404
         assert client.get(BASE).json() == changed.json()
+        # Reuse the original token after server-side logout rather than relying
+        # only on the browser clearing its cookie.
+        client.cookies.set(COOKIE, token)
+        assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+        client.cookies.clear()
+        client.cookies.set(COOKIE, token)
+        for rejected in (
+            client.get(url),
+            client.put(BASE, json=payload, headers=headers),
+        ):
+            assert rejected.status_code == 401
+            assert rejected.json()["code"] == "UNAUTHENTICATED"
         client.cookies.clear()
         assert client.get(BASE).status_code == 401
+        client.cookies.set(COOKIE, other_token)
+        assert client.get(BASE).json() == changed.json()
 
 
 def test_parallel_setup(db: Engine, setup_probe: tuple[Identity, str, str]) -> None:

@@ -23,7 +23,20 @@ def get_setup(
     return read_setup(_engine(request))
 
 
-@router.put("", response_model=SetupResponse)
+@router.put(
+    "",
+    response_model=SetupResponse,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            }
+        ]
+    },
+)
 def put_setup(
     body: SetupInput,
     request: Request,

@@ -24,20 +24,40 @@ function request(method: "GET" | "PUT", body?: string) {
   });
 }
 
-function upstream(status = 200) {
-  return Response.json(
-    { code: status === 409 ? "VERSION_CONFLICT" : "example" },
-    {
-      status,
-      headers: {
-        "Content-Type":
-          status === 200 ? "application/json" : "application/problem+json",
-        "X-Request-ID": KEY,
-        "Retry-After": "3",
-        "Set-Cookie": "unexpected=secret",
+const DTO = {
+  start_date: "2026-01-01",
+  version: "2",
+  status: "in_progress",
+  active_count: 0,
+  initialized_count: 0,
+  uninitialized_count: 0,
+  can_change_start_date: true,
+};
+
+function upstream(
+  status = 200,
+  body: unknown = status === 200
+    ? DTO
+    : {
+        type: "about:blank",
+        title: "Error",
+        status,
+        detail: "Test error",
+        code: status === 409 ? "VERSION_CONFLICT" : "RATE_LIMITED",
+        request_id: KEY,
+        errors: [],
       },
+) {
+  return Response.json(body, {
+    status,
+    headers: {
+      "Content-Type":
+        status === 200 ? "application/json" : "application/problem+json",
+      "X-Request-ID": KEY,
+      "Retry-After": "3",
+      "Set-Cookie": "unexpected=secret",
     },
-  );
+  });
 }
 
 beforeEach(() => {
@@ -67,7 +87,17 @@ test("setup forwards only allowed headers and keeps version conflict", async () 
 });
 
 test("setup and operation reads use fixed paths; polling drops activity", async () => {
-  const fetcher = vi.fn().mockImplementation(() => upstream());
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(upstream())
+    .mockResolvedValueOnce(
+      upstream(200, {
+        request_key: KEY,
+        status: "success",
+        http_status: 200,
+        result: DTO,
+      }),
+    );
   vi.stubGlobal("fetch", fetcher);
   expect((await setup(request("GET"))).status).toBe(200);
   expect(
@@ -96,6 +126,13 @@ test("invalid operation path and oversized body never reach upstream", async () 
       })
     ).status,
   ).toBe(422);
+  expect(
+    (
+      await operation(request("GET"), {
+        params: Promise.resolve({ request_key: KEY + "\n" }),
+      })
+    ).status,
+  ).toBe(422);
   expect((await update(request("PUT", "x".repeat(8193)))).status).toBe(413);
   expect(fetcher).not.toHaveBeenCalled();
 });
@@ -121,4 +158,72 @@ test("rate-limit retry header is preserved", async () => {
   const response = await setup(request("GET"));
   expect(response.status).toBe(429);
   expect(response.headers.get("retry-after")).toBe("3");
+});
+
+test.each([
+  {},
+  { ...DTO, version: 2 },
+  { ...DTO, version: "9223372036854775808" },
+  { ...DTO, internal: "private" },
+])(
+  "malformed success after dispatch is not reported as success: %j",
+  async (body) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstream(200, body)));
+    const response = await update(request("PUT", BODY));
+    expect(response.status).toBe(503);
+    expect((await response.json()).code).toBe("RESULT_UNKNOWN");
+  },
+);
+
+test("rejects a mismatched operation result key and malformed problem", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        upstream(200, {
+          request_key: "00000000-0000-0000-0000-000000000000",
+          status: "success",
+          http_status: 200,
+          result: DTO,
+        }),
+      )
+      .mockResolvedValueOnce(upstream(409, { code: "VERSION_CONFLICT" })),
+  );
+  const read = await operation(request("GET"), {
+    params: Promise.resolve({ request_key: KEY }),
+  });
+  expect((await read.json()).code).toBe("SERVICE_UNAVAILABLE");
+  expect((await (await update(request("PUT", BODY))).json()).code).toBe(
+    "RESULT_UNKNOWN",
+  );
+});
+
+test("preserves valid pending and failed operation results", async () => {
+  const pending = {
+    request_key: KEY,
+    status: "pending",
+    http_status: null,
+    result: null,
+  };
+  const failed = {
+    request_key: KEY,
+    status: "failed",
+    http_status: 409,
+    result: { code: "INVALID_STATE" },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(upstream(200, pending))
+      .mockResolvedValueOnce(upstream(200, failed)),
+  );
+  for (const expected of [pending, failed]) {
+    const response = await operation(request("GET"), {
+      params: Promise.resolve({ request_key: KEY }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(expected);
+  }
 });

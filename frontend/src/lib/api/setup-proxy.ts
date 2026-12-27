@@ -8,6 +8,89 @@ type Target =
   | { type: "operation"; requestKey: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && value.length === 36 && UUID.test(value);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isSetup(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const {
+    start_date,
+    version,
+    status,
+    active_count,
+    initialized_count,
+    uninitialized_count,
+    can_change_start_date,
+  } = value;
+  return (
+    Object.keys(value).length === 7 &&
+    (start_date === null ||
+      (typeof start_date === "string" &&
+        start_date.length === 10 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(start_date))) &&
+    (version === null ||
+      (typeof version === "string" &&
+        /^[1-9][0-9]{0,18}$/.test(version) &&
+        !/\s/.test(version) &&
+        BigInt(version) <= BigInt("9223372036854775807"))) &&
+    (status === "unset" ||
+      status === "in_progress" ||
+      status === "completed") &&
+    (start_date === null) === (version === null) &&
+    (start_date === null) === (status === "unset") &&
+    isCount(active_count) &&
+    isCount(initialized_count) &&
+    isCount(uninitialized_count) &&
+    active_count === initialized_count + uninitialized_count &&
+    typeof can_change_start_date === "boolean"
+  );
+}
+
+function isOperation(value: unknown, key: string): boolean {
+  if (
+    !isObject(value) ||
+    Object.keys(value).length !== 4 ||
+    value.request_key !== key.toLowerCase()
+  )
+    return false;
+  if (value.status === "pending")
+    return value.http_status === null && value.result === null;
+  // Setup is the only operation in Phase 4-D. Extend with subsequent DTOs.
+  if (value.status === "success")
+    return value.http_status === 200 && isSetup(value.result);
+  return (
+    value.status === "failed" &&
+    isCount(value.http_status) &&
+    value.http_status >= 400 &&
+    value.http_status <= 599 &&
+    isObject(value.result) &&
+    Object.keys(value.result).length === 1 &&
+    typeof value.result.code === "string"
+  );
+}
+
+function isProblem(value: unknown, status: number, id: string): boolean {
+  return (
+    isObject(value) &&
+    value.type === "about:blank" &&
+    value.status === status &&
+    value.request_id === id &&
+    typeof value.title === "string" &&
+    typeof value.detail === "string" &&
+    typeof value.code === "string" &&
+    Array.isArray(value.errors)
+  );
+}
+
 const failures = {
   FILE_TOO_LARGE: [413, "Request Entity Too Large", "ファイルが大きすぎます。"],
   VALIDATION_ERROR: [
@@ -52,7 +135,7 @@ export async function proxySetup(
     failure(mutationDispatched ? "RESULT_UNKNOWN" : "SERVICE_UNAVAILABLE");
   try {
     const method = target.type === "setup" ? target.method : "GET";
-    if (target.type === "operation" && !UUID.test(target.requestKey))
+    if (target.type === "operation" && !isUuid(target.requestKey))
       return failure("VALIDATION_ERROR");
     const path =
       target.type === "setup"
@@ -94,8 +177,7 @@ export async function proxySetup(
     const id = upstream.headers.get("x-request-id");
     const contentType = upstream.headers.get("content-type");
     if (
-      !id ||
-      !UUID.test(id) ||
+      !isUuid(id) ||
       !contentType ||
       contentType.split(";")[0].trim() !==
         (upstream.status === 200
@@ -116,12 +198,13 @@ export async function proxySetup(
       output.set("Retry-After", retry);
     const data = await upstream.arrayBuffer();
     const decoded: unknown = JSON.parse(new TextDecoder().decode(data));
-    if (
-      typeof decoded !== "object" ||
-      decoded === null ||
-      Array.isArray(decoded)
-    )
-      return unavailable();
+    const valid =
+      upstream.status === 200
+        ? target.type === "setup"
+          ? isSetup(decoded)
+          : isOperation(decoded, target.requestKey)
+        : isProblem(decoded, upstream.status, id);
+    if (!valid) return unavailable();
     return new Response(data, {
       status: upstream.status,
       headers: output,
