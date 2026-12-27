@@ -1,7 +1,7 @@
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -22,6 +22,8 @@ from app.modules.auth import sessions as auth_sessions
 from app.modules.auth.accounts import change_account, create_account
 from app.modules.auth.models import Account, AuthSession
 from app.modules.auth.passwords import HASHER, verify_password
+from app.modules.operations.models import SETUP_OPERATION, Operation
+from app.modules.setup.models import StoreSettings
 
 
 @pytest.fixture
@@ -676,3 +678,219 @@ def test_auth_proxy_real_services(db: Engine) -> None:
             response.read()
         finally:
             connection.close()
+
+
+def test_setup_operation_schema_and_permissions(db: Engine) -> None:
+    with db.connect() as connection:
+        assert connection.execute(
+            text("SELECT id FROM store_settings ORDER BY id")
+        ).scalars().all() == [1]
+        for table, expected in (("store_settings", "NO"), ("operations", "YES")):
+            assert (
+                connection.execute(
+                    text(
+                        "SELECT is_identity FROM information_schema.columns "
+                        "WHERE table_schema = 'public' AND table_name = :table "
+                        "AND column_name = 'id'"
+                    ),
+                    {"table": table},
+                ).scalar_one()
+                == expected
+            )
+            assert connection.execute(
+                text("SELECT has_table_privilege(current_user, :table, 'SELECT')"),
+                {"table": table},
+            ).scalar_one()
+            for privilege in ("DELETE", "TRUNCATE"):
+                assert not connection.execute(
+                    text(
+                        "SELECT has_table_privilege(current_user, :table, :privilege)"
+                    ),
+                    {"table": table, "privilege": privilege},
+                ).scalar_one()
+        for table, allowed, denied in (
+            (
+                "store_settings",
+                ("start_date", "updated_at", "updated_by", "version"),
+                ("id", "created_at"),
+            ),
+            (
+                "operations",
+                ("status", "result_data", "finished_at"),
+                (
+                    "id",
+                    "account_id",
+                    "request_key",
+                    "operation_type",
+                    "request_digest",
+                    "created_at",
+                    "owner_session_id",
+                ),
+            ),
+        ):
+            for column in allowed + denied:
+                assert connection.execute(
+                    text(
+                        "SELECT has_column_privilege("
+                        "current_user, :table, :column, 'UPDATE')"
+                    ),
+                    {"table": table, "column": column},
+                ).scalar_one() == (column in allowed)
+        assert not connection.execute(
+            text("SELECT has_table_privilege(current_user, 'store_settings', 'INSERT')")
+        ).scalar_one()
+        assert connection.execute(
+            text("SELECT has_table_privilege(current_user, 'operations', 'INSERT')")
+        ).scalar_one()
+
+
+def test_setup_operation_round_trip_and_constraints(db: Engine) -> None:
+    class RollbackProbe(Exception):
+        pass
+
+    now = datetime.now(UTC)
+    key = uuid4()
+    email = f"setup-probe-{uuid4().hex}@example.invalid"
+    snapshot_sql = text(
+        "SELECT start_date, version, updated_by, updated_at "
+        "FROM store_settings WHERE id = 1"
+    )
+    with db.connect() as connection:
+        previous = connection.execute(snapshot_sql).one()
+    with pytest.raises(RollbackProbe), transaction(db) as session:
+        account = Account(email=email, password_hash="synthetic-placeholder")
+        session.add(account)
+        session.flush()
+        assert account.id is not None
+
+        settings = session.get(StoreSettings, 1)
+        assert settings is not None
+        settings.start_date = date(2026, 1, 1)
+        settings.updated_by = account.id
+        settings.updated_at = now
+        settings.version += 1
+        session.flush()
+        session.refresh(settings)
+        assert settings.start_date == date(2026, 1, 1)
+
+        operation = Operation(
+            account_id=account.id,
+            request_key=key,
+            operation_type=SETUP_OPERATION,
+            request_digest=uuid4().bytes + uuid4().bytes,
+            created_at=now,
+            # No session FK by design; ownership survives session cleanup.
+            owner_session_id=1,
+        )
+        session.add(operation)
+        session.flush()
+        session.refresh(operation)
+        assert operation.id is not None
+        assert operation.status == "pending"
+        assert operation.result_data is None
+        assert operation.finished_at is None
+        params = {"id": operation.id}
+        for sql, constraint in (
+            (
+                "UPDATE store_settings SET version = 0 WHERE id = 1",
+                "ck_store_settings_version",
+            ),
+            (
+                "UPDATE store_settings SET updated_by = NULL WHERE id = 1",
+                "ck_store_settings_set_by",
+            ),
+            (
+                "UPDATE store_settings SET start_date = 'infinity' WHERE id = 1",
+                "ck_store_settings_finite_date",
+            ),
+            (
+                "UPDATE store_settings SET updated_by = -1 WHERE id = 1",
+                "fk_store_settings_updated_by",
+            ),
+            (
+                "UPDATE operations SET status = 'success' WHERE id = :id",
+                "ck_operations_result_state",
+            ),
+            (
+                "UPDATE operations SET status = 'success', finished_at = created_at, "
+                "result_data = '{}'::jsonb WHERE id = :id",
+                "ck_operations_result_shape",
+            ),
+            (
+                "UPDATE operations SET status = 'success', "
+                "finished_at = created_at - INTERVAL '1 second', "
+                "result_data = jsonb_build_object('http_status', 200, "
+                "'body', '{}'::jsonb) "
+                "WHERE id = :id",
+                "ck_operations_finite_time",
+            ),
+            (
+                "INSERT INTO operations (account_id, request_key, operation_type, "
+                "request_digest, created_at, owner_session_id) SELECT account_id, "
+                "request_key, operation_type, request_digest, created_at, "
+                "owner_session_id FROM operations WHERE id = :id",
+                "uq_operations_account_key",
+            ),
+        ):
+            with pytest.raises(IntegrityError) as error, session.begin_nested():
+                session.execute(text(sql), params)
+            assert (
+                getattr(
+                    getattr(error.value.orig, "diag", None), "constraint_name", None
+                )
+                == constraint
+            )
+
+        for operation_type, digest, owner_id, constraint in (
+            ("unknown", b"x" * 32, 1, "ck_operations_type"),
+            (SETUP_OPERATION, b"x", 1, "ck_operations_digest_length"),
+            (SETUP_OPERATION, b"x" * 32, 0, "ck_operations_owner_session"),
+        ):
+            with pytest.raises(IntegrityError) as error, session.begin_nested():
+                session.execute(
+                    text(
+                        "INSERT INTO operations (account_id, request_key, "
+                        "operation_type, request_digest, created_at, "
+                        "owner_session_id) VALUES "
+                        "(:account, :key, :type, :digest, :now, :owner)"
+                    ),
+                    {
+                        "account": account.id,
+                        "key": uuid4(),
+                        "type": operation_type,
+                        "digest": digest,
+                        "now": now,
+                        "owner": owner_id,
+                    },
+                )
+            assert (
+                getattr(
+                    getattr(error.value.orig, "diag", None), "constraint_name", None
+                )
+                == constraint
+            )
+
+        operation.status = "success"
+        operation.finished_at = now
+        operation.result_data = {"http_status": 200, "body": {"version": "2"}}
+        session.flush()
+        session.refresh(operation)
+        assert operation.result_data == {"http_status": 200, "body": {"version": "2"}}
+        raise RollbackProbe
+
+    with transaction(db) as session:
+        assert session.execute(snapshot_sql).one() == previous
+        assert (
+            session.execute(
+                text("SELECT count(*) FROM operations WHERE request_key = :key"),
+                {"key": key},
+            ).scalar_one()
+            == 0
+        )
+        assert (
+            session.execute(
+                text("SELECT count(*) FROM accounts WHERE email = :email"),
+                {"email": email},
+            ).scalar_one()
+            == 0
+        )

@@ -5,6 +5,8 @@ from app.core.config import Settings
 from app.infrastructure.database import build_engine, database_url
 from app.infrastructure.models import metadata
 from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.operations import models as operation_models  # noqa: F401
+from app.modules.setup import models as setup_models  # noqa: F401
 
 url = database_url(Settings(), migration=True)
 if url is None:

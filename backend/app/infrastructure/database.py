@@ -9,7 +9,7 @@ from sqlmodel import Session
 
 from app.core.config import Settings
 
-EXPECTED_SCHEMA_REVISION = "0002_auth"
+EXPECTED_SCHEMA_REVISION = "0003_setup_operations"
 
 
 def database_url(settings: Settings, *, migration: bool = False) -> URL | None:
