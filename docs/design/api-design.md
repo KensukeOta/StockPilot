@@ -4,8 +4,8 @@
 
 | 項目         | 内容                       |
 | ------------ | -------------------------- |
-| バージョン   | 1.1                        |
-| 作成・更新日 | 2026-12-01                 |
+| バージョン   | 1.2                        |
+| 作成・更新日 | 2026-12-25                 |
 | 対象         | Phase 2-D / v0.1.0・v1.0.0 |
 
 ### 1.1 参照資料
@@ -138,7 +138,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 - 関連：FR-005 / SCR-002
 - 入力：`start_date:date; expected_version:version|null`
 - 成功：HTTP 200 / `Setup`
-- 処理・制約：初回はnull。初期在庫または販売実績が存在すれば変更不可。
+- 処理・制約：初回の期待版はnull。初期在庫または販売実績（取消済みを含む）が存在すれば変更不可。数量0の初期在庫も存在とみなす。JST当日以前。未設定時の公開versionはnull（DB内部の初期版は1）。成功時に内部版を加算する。
 
 ### API-006：カテゴリ一覧
 
@@ -522,7 +522,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 - 関連：共通 / 共通
 - 入力：`なし`
 - 成功：HTTP 200 / `Operation`
-- 処理・制約：主体限定。未確定・不存在は成功とみなさない。
+- 処理・制約：作成セッション限定。未確定・不存在は業務操作の成功とみなさない。照会は無操作期限を延長しない。pendingはhttp_status/resultともnull、存在しない操作・他セッションは404。
 
 ### API-054：生存確認
 
@@ -546,7 +546,7 @@ id/versionは正のBIGINT範囲の十進文字列。dateは実在日付、dateti
 
 - **Account**：`id:id, email:string`
 
-- **Setup**：`start_date:date|null, version:version|null, status:unset|in_progress|completed, active_count:int, initialized_count:int, uninitialized_count:int`
+- **Setup**：`start_date:date|null, version:version|null, status:unset|in_progress|completed, active_count:int, initialized_count:int, uninitialized_count:int, can_change_start_date:bool`
 
 - **Category**：`id:id, name:string, description:string|null, version:version`
 
@@ -922,3 +922,4 @@ DB operations.result_dataにHTTP状態を含める案は既存DB設計への追�
 | --- | ---------- | -------------------------------------- |
 | 1.0 | 2026-11-30 | 基本設計レビュー候補作成               |
 | 1.1 | 2026-12-01 | Phase 2-J 整合化・本文統合（検証待ち） |
+| 1.2 | 2026-12-25 | Phase 4-D：API-004/005/053の詳細契約補完 |

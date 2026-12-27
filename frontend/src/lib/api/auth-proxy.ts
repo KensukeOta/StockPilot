@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { backendOrigin } from "@/lib/config/server";
 
 type Action = "login" | "logout" | "session";
-const BODY_LIMIT = 8192;
+export const BODY_LIMIT = 8192;
 
 function failure(status: 413 | 503): Response {
   const id = randomUUID();
@@ -32,7 +32,7 @@ function failure(status: 413 | 503): Response {
   );
 }
 
-async function readBody(request: Request): Promise<ArrayBuffer | null> {
+export async function readBody(request: Request): Promise<ArrayBuffer | null> {
   const reader = request.body?.getReader();
   if (!reader) return new ArrayBuffer(0);
   const buffer = new Uint8Array(BODY_LIMIT);

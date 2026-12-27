@@ -1,4 +1,4 @@
-"""Bound auth mutation bodies before FastAPI parses them."""
+"""Bound small mutation bodies before FastAPI parses them."""
 
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -6,7 +6,11 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.errors import problem_response
 
 AUTH_BODY_LIMIT = 8192
-AUTH_MUTATIONS = {"/api/v1/auth/login", "/api/v1/auth/logout"}
+AUTH_MUTATIONS = {
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/auth/logout"),
+    ("PUT", "/api/v1/setup"),
+}
 
 
 class AuthBodyLimitMiddleware:
@@ -16,8 +20,7 @@ class AuthBodyLimitMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
-            or scope["method"] != "POST"
-            or scope["path"].rstrip("/") not in AUTH_MUTATIONS
+            or (scope["method"], scope["path"].rstrip("/")) not in AUTH_MUTATIONS
         ):
             await self.app(scope, receive, send)
             return
@@ -59,9 +62,9 @@ class AuthBodyLimitMiddleware:
             await reject("MALFORMED_REQUEST")
             return
 
-        # API-001 accepts JSON only. Keep CSRF, size and length checks ahead
-        # of media-type validation; logout has no request body contract.
-        if scope["path"].rstrip("/") == "/api/v1/auth/login":
+        # JSON only for API-001 and API-005. CSRF, size and length checks
+        # precede media-type validation; logout has no request body contract.
+        if scope["path"].rstrip("/") in {"/api/v1/auth/login", "/api/v1/setup"}:
             types = Headers(scope=scope).getlist("content-type")
             if (
                 len(types) != 1

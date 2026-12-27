@@ -20,6 +20,7 @@ def pytest_collection_modifyitems(
         elif path.as_posix() in (
             "tests/integration/test_database_integration.py",
             "tests/integration/test_operations_integration.py",
+            "tests/integration/test_setup_api_integration.py",
         ):
             item.add_marker(pytest.mark.integration)
             item.add_marker(pytest.mark.database)
